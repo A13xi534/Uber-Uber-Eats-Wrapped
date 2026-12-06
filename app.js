@@ -17,16 +17,25 @@
 
   const SLIDE_META = [
     { id: 'intro', label: 'Intro' },
-    { id: 'budget', label: 'Budget' },
-    { id: 'favorites', label: 'Top Favoris' },
+    { id: 'uber-eats', label: 'Uber Eats' },
+    { id: 'uber-courses', label: 'Uber Courses' },
     { id: 'rhythm', label: 'Rythme' },
     { id: 'summary', label: 'Récapitulatif' }
   ];
+
+  const CURRENCY_TO_EUR = {
+    '€': 1,
+    '$': 0.92,
+    '£': 1.17,
+    'zł': 0.233,
+    'CHF': 1.05
+  };
 
   const state = {
     allRecords: [],
     records: [],
     selectedYear: 'all',
+    isDemo: false,
     stats: null,
     loadedFiles: [],
     currentSlide: 0,
@@ -346,6 +355,7 @@
   function detectCurrencySymbol(rawAmount, rawCurrency) {
     const curr = String(rawCurrency || '').toUpperCase();
     const amt = String(rawAmount || '');
+    if (curr.includes('PLN') || amt.includes('zł')) return 'zł';
     if (curr.includes('USD') || amt.includes('$')) return '$';
     if (curr.includes('GBP') || amt.includes('£')) return '£';
     if (curr.includes('CHF')) return 'CHF';
@@ -428,6 +438,7 @@
         const safeAmount = amount !== null ? Math.max(0, amount) : 0;
         if (!existing) {
           eatsOrderMap.set(key, {
+            sig: `eats:${key}`,
             category,
             date,
             amount: safeAmount,
@@ -441,7 +452,12 @@
         continue;
       }
 
+      const sig = orderUuid
+        ? `eats:${orderUuid}`
+        : `${category}:${date ? date.toISOString() : ''}:${amount !== null ? amount.toFixed(2) : ''}:${label}`;
+
       normalized.push({
+        sig,
         category,
         date,
         amount: amount !== null ? Math.max(0, amount) : 0,
@@ -452,6 +468,7 @@
 
     for (const entry of eatsOrderMap.values()) {
       normalized.push({
+        sig: entry.sig,
         category: entry.category,
         date: entry.date,
         amount: entry.amount,
@@ -466,6 +483,13 @@
   // =========================================================================
   // Statistics Computation
   // =========================================================================
+  function convertAmount(amount, fromSymbol, toSymbol) {
+    if (!fromSymbol || !toSymbol || fromSymbol === toSymbol) return amount;
+    const fromRate = CURRENCY_TO_EUR[fromSymbol] || 1;
+    const toRate = CURRENCY_TO_EUR[toSymbol] || 1;
+    return amount * (fromRate / toRate);
+  }
+
   function computeStats(records) {
     if (!records || records.length === 0) return null;
 
@@ -475,45 +499,61 @@
     let eatsSpent = 0;
     let tripsSpent = 0;
 
-    const placeMap = new Map();
+    const eatsPlaceMap = new Map();
+    const tripPlaceMap = new Map();
     const monthlyCounts = new Array(12).fill(0);
     const monthlySpent = new Array(12).fill(0);
     const hourlyCounts = new Array(24).fill(0);
     const years = new Set();
 
-    const currencySymbol = records.find((r) => r.currencySymbol)?.currencySymbol || '€';
+    const currencies = new Set(records.map((r) => r.currencySymbol).filter(Boolean));
+    const currencySymbol = currencies.has('€')
+      ? '€'
+      : (records.find((r) => r.currencySymbol)?.currencySymbol || '€');
 
     for (const r of records) {
-      totalSpent += r.amount;
-
-      if (r.category === 'eats') {
-        eatsCount += 1;
-        eatsSpent += r.amount;
-      } else {
-        tripsCount += 1;
-        tripsSpent += r.amount;
-      }
+      const amount = convertAmount(r.amount, r.currencySymbol, currencySymbol);
+      totalSpent += amount;
 
       const key = r.label || 'Autre';
-      const prev = placeMap.get(key) || { name: key, count: 0, spent: 0 };
-      prev.count += 1;
-      prev.spent += r.amount;
-      placeMap.set(key, prev);
+      if (r.category === 'eats') {
+        eatsCount += 1;
+        eatsSpent += amount;
+        const prev = eatsPlaceMap.get(key) || { name: key, count: 0, spent: 0 };
+        prev.count += 1;
+        prev.spent += amount;
+        eatsPlaceMap.set(key, prev);
+      } else {
+        tripsCount += 1;
+        tripsSpent += amount;
+        const prev = tripPlaceMap.get(key) || { name: key, count: 0, spent: 0 };
+        prev.count += 1;
+        prev.spent += amount;
+        tripPlaceMap.set(key, prev);
+      }
 
       if (r.date) {
         years.add(r.date.getFullYear());
         monthlyCounts[r.date.getMonth()] += 1;
-        monthlySpent[r.date.getMonth()] += r.amount;
+        monthlySpent[r.date.getMonth()] += amount;
         hourlyCounts[r.date.getHours()] += 1;
       }
     }
 
     const count = records.length;
     const avgSpent = count > 0 ? totalSpent / count : 0;
+    const eatsAvg = eatsCount > 0 ? eatsSpent / eatsCount : 0;
+    const tripsAvg = tripsCount > 0 ? tripsSpent / tripsCount : 0;
 
-    const topPlaces = Array.from(placeMap.values())
+    const topEatsPlaces = Array.from(eatsPlaceMap.values())
       .sort((a, b) => b.count - a.count || b.spent - a.spent)
       .slice(0, 5);
+
+    const topTripPlaces = Array.from(tripPlaceMap.values())
+      .sort((a, b) => b.count - a.count || b.spent - a.spent)
+      .slice(0, 5);
+
+    const topPlaces = topEatsPlaces.length > 0 ? topEatsPlaces : topTripPlaces;
 
     let topMonthIdx = 0;
     for (let i = 1; i < 12; i += 1) {
@@ -547,7 +587,11 @@
       tripsCount,
       eatsSpent,
       tripsSpent,
+      eatsAvg,
+      tripsAvg,
       topPlaces,
+      topEatsPlaces,
+      topTripPlaces,
       monthlyCounts,
       monthlySpent,
       topMonth: {
@@ -731,152 +775,93 @@
     c.restore();
   }
 
-  function renderSlide1Budget(c, stats, p, animTime) {
-    drawWrappedBackground(c, ['#0b1633', '#132454', '#080b14', '#276ef1', '#06c167'], animTime);
-    drawSlideChrome(c, 1, stats.yearLabel);
+  function renderCategoryWrappedSlide(c, stats, p, animTime, cfg) {
+    drawWrappedBackground(c, cfg.palette, animTime);
+    drawSlideChrome(c, cfg.slideIdx, stats.yearLabel);
 
     const e1 = easeOutCubic(p * 1.4);
-    const e2 = easeOutCubic((p - 0.15) * 1.3);
+    const e2 = easeOutCubic((p - 0.12) * 1.35);
 
     c.save();
     c.globalAlpha = e1;
     c.textAlign = 'left';
-    c.fillStyle = '#8ab4ff';
+    c.fillStyle = cfg.eyebrowColor;
     c.font = '800 34px Inter, Segoe UI, sans-serif';
-    c.fillText('01 / BUDGET TOTAL', 80, 320);
+    c.fillText(cfg.eyebrow, 80, 290);
 
     c.fillStyle = '#ffffff';
     c.font = '800 66px Inter, Segoe UI, sans-serif';
-    c.fillText('Votre addition', 80, 420);
-    c.fillText('globale', 80, 500);
+    c.fillText(cfg.title, 80, 382);
     c.restore();
 
-    const currentTotal = stats.totalSpent * easeOutCubic(p);
+    // Top KPI card for this service
+    const animSpent = cfg.spent * easeOutCubic(p);
     c.save();
     c.globalAlpha = e2;
-    roundRectPath(c, 80, 600, CANVAS_W - 160, 420, 40);
+    roundRectPath(c, 80, 440, CANVAS_W - 160, 290, 36);
     c.fillStyle = 'rgba(255,255,255,0.09)';
     c.fill();
 
     c.textAlign = 'center';
     c.fillStyle = '#ffffff';
-    c.font = '900 116px Inter, Segoe UI, sans-serif';
-    c.fillText(formatMoney(currentTotal, stats.currencySymbol), CANVAS_W / 2, 815);
+    c.font = '900 100px Inter, Segoe UI, sans-serif';
+    c.fillText(formatMoney(animSpent, stats.currencySymbol), CANVAS_W / 2, 575);
 
-    c.fillStyle = '#9fc2ff';
-    c.font = '700 36px Inter, Segoe UI, sans-serif';
+    c.fillStyle = cfg.eyebrowColor;
+    c.font = '700 34px Inter, Segoe UI, sans-serif';
     c.fillText(
-      `Soit ${formatMoney(stats.avgSpent, stats.currencySymbol)} en moyenne par élément`,
+      `${cfg.count} ${cfg.unitLabel} • Moyenne ${formatMoney(cfg.avg, stats.currencySymbol)}`,
       CANVAS_W / 2,
-      925
+      670
     );
     c.restore();
 
-    // Split bar Eats vs Trips
-    const totalSafe = stats.totalSpent > 0 ? stats.totalSpent : 1;
-    const eatsRatio = stats.eatsSpent / totalSafe;
-    const barW = CANVAS_W - 160;
-    const animBarW = barW * easeOutCubic((p - 0.25) * 1.4);
-
+    // Top 4 places for this service
     c.save();
-    c.globalAlpha = easeOutCubic((p - 0.2) * 1.5);
+    c.globalAlpha = easeOutCubic((p - 0.18) * 1.4);
     c.textAlign = 'left';
     c.fillStyle = '#ffffff';
-    c.font = '700 34px Inter, Segoe UI, sans-serif';
-    c.fillText('Répartition Eats vs Courses', 80, 1160);
+    c.font = '700 36px Inter, Segoe UI, sans-serif';
+    c.fillText(cfg.listTitle, 80, 815);
+    c.restore();
 
-    roundRectPath(c, 80, 1200, barW, 56, 28);
-    c.fillStyle = 'rgba(255,255,255,0.14)';
-    c.fill();
-
-    if (animBarW > 0) {
-      const eatsW = Math.max(0, animBarW * eatsRatio);
-      if (eatsW > 0) {
-        roundRectPath(c, 80, 1200, eatsW, 56, 28);
-        c.fillStyle = '#06c167';
-        c.fill();
-      }
-      const tripsW = Math.max(0, animBarW - eatsW);
-      if (tripsW > 4) {
-        roundRectPath(c, 80 + eatsW, 1200, tripsW, 56, 28);
-        c.fillStyle = '#38bdf8';
-        c.fill();
-      }
+    const places = cfg.places.slice(0, 4);
+    if (places.length === 0) {
+      c.save();
+      c.globalAlpha = e2;
+      roundRectPath(c, 80, 870, CANVAS_W - 160, 200, 30);
+      c.fillStyle = 'rgba(255,255,255,0.06)';
+      c.fill();
+      c.textAlign = 'center';
+      c.fillStyle = 'rgba(255,255,255,0.65)';
+      c.font = '600 32px Inter, Segoe UI, sans-serif';
+      c.fillText(cfg.emptyText, CANVAS_W / 2, 982);
+      c.restore();
+      return;
     }
 
-    // Legend cards
-    roundRectPath(c, 80, 1320, (barW - 24) / 2, 230, 30);
-    c.fillStyle = 'rgba(6, 193, 103, 0.16)';
-    c.fill();
-    c.fillStyle = '#7ef3b5';
-    c.font = '800 30px Inter, Segoe UI, sans-serif';
-    c.fillText('🍔 Uber Eats', 116, 1385);
-    c.fillStyle = '#ffffff';
-    c.font = '800 44px Inter, Segoe UI, sans-serif';
-    c.fillText(formatMoney(stats.eatsSpent, stats.currencySymbol), 116, 1455);
-    c.fillStyle = 'rgba(255,255,255,0.75)';
-    c.font = '600 28px Inter, Segoe UI, sans-serif';
-    c.fillText(`${stats.eatsCount} commandes`, 116, 1510);
-
-    const rightX = 80 + (barW - 24) / 2 + 24;
-    roundRectPath(c, rightX, 1320, (barW - 24) / 2, 230, 30);
-    c.fillStyle = 'rgba(56, 189, 248, 0.16)';
-    c.fill();
-    c.fillStyle = '#7dd3fc';
-    c.font = '800 30px Inter, Segoe UI, sans-serif';
-    c.fillText('🚗 Uber Courses', rightX + 36, 1385);
-    c.fillStyle = '#ffffff';
-    c.font = '800 44px Inter, Segoe UI, sans-serif';
-    c.fillText(formatMoney(stats.tripsSpent, stats.currencySymbol), rightX + 36, 1455);
-    c.fillStyle = 'rgba(255,255,255,0.75)';
-    c.font = '600 28px Inter, Segoe UI, sans-serif';
-    c.fillText(`${stats.tripsCount} trajets`, rightX + 36, 1510);
-    c.restore();
-  }
-
-  function renderSlide2Favorites(c, stats, p, animTime) {
-    drawWrappedBackground(c, ['#240b2e', '#3b1046', '#0b0914', '#ff6b35', '#ec4899'], animTime);
-    drawSlideChrome(c, 2, stats.yearLabel);
-
-    c.save();
-    c.globalAlpha = easeOutCubic(p * 1.5);
-    c.textAlign = 'left';
-    c.fillStyle = '#fda4af';
-    c.font = '800 34px Inter, Segoe UI, sans-serif';
-    c.fillText('02 / TOP FAVORIS', 80, 310);
-
-    c.fillStyle = '#ffffff';
-    c.font = '800 64px Inter, Segoe UI, sans-serif';
-    c.fillText('Vos adresses', 80, 405);
-    c.fillText('incontournables', 80, 482);
-    c.restore();
-
-    const places = stats.topPlaces;
-    const maxCount = places.length > 0 ? Math.max(1, places[0].count) : 1;
-
+    const maxCount = Math.max(1, places[0].count);
     places.forEach((place, idx) => {
       const itemProgress = easeOutCubic((p - idx * 0.08) * 1.5);
-      const y = 580 + idx * 215;
+      const y = 860 + idx * 215;
 
       c.save();
       c.globalAlpha = itemProgress;
-      roundRectPath(c, 80, y + (1 - itemProgress) * 30, CANVAS_W - 160, 180, 30);
-      c.fillStyle = idx === 0 ? 'rgba(255, 107, 53, 0.24)' : 'rgba(255,255,255,0.08)';
+      roundRectPath(c, 80, y + (1 - itemProgress) * 28, CANVAS_W - 160, 182, 28);
+      c.fillStyle = idx === 0 ? cfg.highlightBg : 'rgba(255,255,255,0.08)';
       c.fill();
 
-      // Rank badge
       roundRectPath(c, 112, y + 36, 86, 86, 22);
-      c.fillStyle = idx === 0 ? '#ff6b35' : 'rgba(255,255,255,0.16)';
+      c.fillStyle = idx === 0 ? cfg.accentColor : 'rgba(255,255,255,0.16)';
       c.fill();
       c.textAlign = 'center';
-      c.fillStyle = '#ffffff';
+      c.fillStyle = idx === 0 ? '#06110b' : '#ffffff';
       c.font = '900 40px Inter, Segoe UI, sans-serif';
       c.fillText(`#${idx + 1}`, 155, y + 94);
 
-      // Name & stats
       c.textAlign = 'left';
       c.fillStyle = '#ffffff';
-      c.font = '700 36px Inter, Segoe UI, sans-serif';
+      c.font = '700 35px Inter, Segoe UI, sans-serif';
       c.fillText(truncateText(c, place.name, 620), 224, y + 76);
 
       c.fillStyle = 'rgba(255,255,255,0.78)';
@@ -884,10 +869,9 @@
       c.fillText(
         `${place.count} fois • ${formatMoney(place.spent, stats.currencySymbol)}`,
         224,
-        y + 124
+        y + 122
       );
 
-      // Progress bar inside card
       const trackW = CANVAS_W - 360;
       const fillW = trackW * (place.count / maxCount) * itemProgress;
       roundRectPath(c, 224, y + 144, trackW, 12, 6);
@@ -895,9 +879,47 @@
       c.fill();
 
       roundRectPath(c, 224, y + 144, Math.max(12, fillW), 12, 6);
-      c.fillStyle = idx === 0 ? '#ff8f66' : '#f472b6';
+      c.fillStyle = cfg.accentColor;
       c.fill();
       c.restore();
+    });
+  }
+
+  function renderSlide1Eats(c, stats, p, animTime) {
+    renderCategoryWrappedSlide(c, stats, p, animTime, {
+      slideIdx: 1,
+      palette: ['#071b16', '#0e2d23', '#080b12', '#06c167', '#34d399'],
+      eyebrow: '01 / UBER EATS WRAPPED',
+      eyebrowColor: '#7ef3b5',
+      title: 'Vos commandes Eats',
+      spent: stats.eatsSpent,
+      count: stats.eatsCount,
+      avg: stats.eatsAvg,
+      unitLabel: stats.eatsCount > 1 ? 'commandes' : 'commande',
+      listTitle: 'Top restos & supermarchés',
+      places: stats.topEatsPlaces,
+      emptyText: 'Aucune commande Uber Eats détectée',
+      highlightBg: 'rgba(6, 193, 103, 0.2)',
+      accentColor: '#06c167'
+    });
+  }
+
+  function renderSlide2Trips(c, stats, p, animTime) {
+    renderCategoryWrappedSlide(c, stats, p, animTime, {
+      slideIdx: 2,
+      palette: ['#0b1633', '#132659', '#080b14', '#276ef1', '#38bdf8'],
+      eyebrow: '02 / UBER COURSES WRAPPED',
+      eyebrowColor: '#7dd3fc',
+      title: 'Vos trajets Uber',
+      spent: stats.tripsSpent,
+      count: stats.tripsCount,
+      avg: stats.tripsAvg,
+      unitLabel: stats.tripsCount > 1 ? 'trajets' : 'trajet',
+      listTitle: 'Top destinations',
+      places: stats.topTripPlaces,
+      emptyText: 'Aucun trajet Uber détecté',
+      highlightBg: 'rgba(56, 189, 248, 0.2)',
+      accentColor: '#38bdf8'
     });
   }
 
@@ -1011,12 +1033,12 @@
     c.restore();
 
     const cards = [
-      { label: 'Total dépensé', value: formatMoney(stats.totalSpent, stats.currencySymbol), color: '#06c167' },
-      { label: 'Éléments', value: `${stats.count} (${stats.eatsCount} Eats • ${stats.tripsCount} Courses)`, color: '#38bdf8' },
-      { label: 'Ticket moyen', value: formatMoney(stats.avgSpent, stats.currencySymbol), color: '#a78bfa' },
-      { label: 'Favori N°1', value: stats.topPlaces[0] ? `${stats.topPlaces[0].name} (${stats.topPlaces[0].count}x)` : '—', color: '#fb7185' },
+      { label: 'Budget global (Eats + Courses)', value: formatMoney(stats.totalSpent, stats.currencySymbol), color: '#ffffff' },
+      { label: 'Uber Eats', value: `${stats.eatsCount} cmd • ${formatMoney(stats.eatsSpent, stats.currencySymbol)}`, color: '#06c167' },
+      { label: 'Resto / Magasin N°1', value: stats.topEatsPlaces[0] ? `${stats.topEatsPlaces[0].name} (${stats.topEatsPlaces[0].count}x)` : '—', color: '#34d399' },
+      { label: 'Uber Courses', value: `${stats.tripsCount} trajets • ${formatMoney(stats.tripsSpent, stats.currencySymbol)}`, color: '#38bdf8' },
       { label: 'Mois le plus actif', value: `${stats.topMonth.name} (${stats.topMonth.count})`, color: '#fbbf24' },
-      { label: 'Heure favorite', value: stats.favoriteHour.label, color: '#34d399' }
+      { label: 'Heure favorite', value: stats.favoriteHour.label, color: '#a78bfa' }
     ];
 
     cards.forEach((item, idx) => {
@@ -1056,10 +1078,10 @@
         renderSlide0Intro(ctx, state.stats, progress, animTime);
         break;
       case 1:
-        renderSlide1Budget(ctx, state.stats, progress, animTime);
+        renderSlide1Eats(ctx, state.stats, progress, animTime);
         break;
       case 2:
-        renderSlide2Favorites(ctx, state.stats, progress, animTime);
+        renderSlide2Trips(ctx, state.stats, progress, animTime);
         break;
       case 3:
         renderSlide3Rhythm(ctx, state.stats, progress, animTime);
@@ -1163,7 +1185,7 @@
     updateControlsAvailability();
   }
 
-  function applyLoadedRecords(newRecords, fileNames, warnings = []) {
+  function applyLoadedRecords(newRecords, fileNames, warnings = [], isDemoLoad = false) {
     if (newRecords.length === 0) {
       const warnMsg = warnings.length > 0
         ? warnings.join(' ')
@@ -1172,13 +1194,31 @@
       return;
     }
 
-    state.allRecords = state.allRecords.concat(newRecords);
-    state.loadedFiles = state.loadedFiles.concat(fileNames);
+    if (state.isDemo && !isDemoLoad) {
+      resetAll(false);
+    }
+    state.isDemo = isDemoLoad;
+
+    const existingSigs = new Set(state.allRecords.map((r) => r.sig).filter(Boolean));
+    let addedCount = 0;
+    for (const rec of newRecords) {
+      if (rec.sig && existingSigs.has(rec.sig)) continue;
+      if (rec.sig) existingSigs.add(rec.sig);
+      state.allRecords.push(rec);
+      addedCount += 1;
+    }
+
+    for (const name of fileNames) {
+      if (!state.loadedFiles.includes(name)) {
+        state.loadedFiles.push(name);
+      }
+    }
+
     updateYearFilter();
     applyYearFilter();
     togglePlay(true);
 
-    const summary = `${state.allRecords.length} élément(s) chargé(s) depuis ${state.loadedFiles.length} source(s).`;
+    const summary = `${state.allRecords.length} élément(s) unique(s) (${addedCount} ajouté(s)) depuis ${state.loadedFiles.length} source(s).`;
     if (warnings.length > 0) {
       setStatus(`${summary} Avertissement : ${warnings.join(' ')}`, 'warn');
     } else {
@@ -1280,7 +1320,7 @@
         names.push('sample_trips.json');
       }
 
-      applyLoadedRecords(collected, names);
+      applyLoadedRecords(collected, names, [], true);
     } catch {
       setStatus(
         'Impossible de charger les fichiers de démo (lancez un serveur local ou déposez vos fichiers manuellement).',
@@ -1293,6 +1333,7 @@
     state.allRecords = [];
     state.records = [];
     state.selectedYear = 'all';
+    state.isDemo = false;
     state.stats = null;
     state.loadedFiles = [];
     state.isPlaying = false;
