@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Uber &amp; Uber Eats Wrapped — Rétrospective 100 % locale</title>
+  <link rel="stylesheet" href="assets/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-badge">9:16</span>
+        <div>
+          <h1>Uber &amp; Uber Eats Wrapped</h1>
+          <p class="subtitle">Générez votre rétrospective animée en local, sans aucun envoi de données.</p>
+        </div>
+      </div>
+      <div class="privacy-pill" title="Aucun serveur externe : tout est traité dans votre navigateur.">
+        <span class="dot"></span>
+        100 % local &amp; privé
+      </div>
+    </header>
+
+    <main class="workspace">
+      <!-- Panneau gauche : Import & Exports -->
+      <aside class="control-panel">
+        <section class="card">
+          <h2>1. Vos données (.csv / .json)</h2>
+          <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Déposer des fichiers CSV ou JSON">
+            <input id="file-input" type="file" accept=".csv,.json,text/csv,application/json" multiple hidden />
+            <div class="dropzone-icon" aria-hidden="true">📂</div>
+            <p class="dropzone-title">Glissez-déposez vos exports ici</p>
+            <p class="dropzone-hint">ou cliquez pour sélectionner un ou plusieurs fichiers <code>.csv</code> / <code>.json</code></p>
+          </div>
+
+          <div class="actions-row">
+            <button id="btn-demo" class="btn btn-secondary" type="button">
+              ✨ Charger la démo
+            </button>
+            <button id="btn-reset" class="btn btn-ghost" type="button" disabled>
+              Réinitialiser
+            </button>
+          </div>
+
+          <div id="file-status" class="status-box" aria-live="polite">
+            Aucun fichier chargé. Utilisez vos exports Uber ou testez avec la démo.
+          </div>
+        </section>
+
+        <section class="card">
+          <h2>2. Lecture &amp; Diapositives</h2>
+          <div class="slide-pills" id="slide-pills" role="tablist" aria-label="Sélection de diapositive">
+            <button class="pill active" data-slide="0" role="tab" aria-selected="true">1. Intro</button>
+            <button class="pill" data-slide="1" role="tab" aria-selected="false">2. Budget</button>
+            <button class="pill" data-slide="2" role="tab" aria-selected="false">3. Top Favoris</button>
+            <button class="pill" data-slide="3" role="tab" aria-selected="false">4. Rythme</button>
+            <button class="pill" data-slide="4" role="tab" aria-selected="false">5. Récap</button>
+          </div>
+
+          <div class="player-controls">
+            <button id="btn-prev" class="btn btn-ghost" type="button" title="Diapositive précédente">◀ Préc.</button>
+            <button id="btn-play" class="btn btn-primary" type="button">▶ Lecture auto</button>
+            <button id="btn-next" class="btn btn-ghost" type="button" title="Diapositive suivante">Suiv. ▶</button>
+          </div>
+        </section>
+
+        <section class="card">
+          <h2>3. Exporter (1080×1920)</h2>
+          <div class="export-stack">
+            <button id="btn-export-png" class="btn btn-secondary" type="button" disabled>
+              🖼️ Télécharger cette carte (PNG)
+            </button>
+            <button id="btn-export-all-png" class="btn btn-secondary" type="button" disabled>
+              📦 Télécharger toutes les cartes (5 PNG)
+            </button>
+            <button id="btn-export-video" class="btn btn-accent" type="button" disabled>
+              🎬 Enregistrer la vidéo complète
+            </button>
+          </div>
+
+          <div id="export-progress-wrap" class="progress-wrap hidden" aria-live="polite">
+            <div class="progress-header">
+              <span id="export-progress-label">Préparation...</span>
+              <span id="export-progress-pct">0 %</span>
+            </div>
+            <div class="progress-bar">
+              <div id="export-progress-fill" class="progress-fill"></div>
+            </div>
+          </div>
+
+          <p class="export-note">
+            La vidéo est capturée directement depuis le canvas à 30 ips (format <code>.webm</code> ou <code>.mp4</code> selon votre navigateur).
+          </p>
+        </section>
+      </aside>
+
+      <!-- Panneau droit : Aperçu Canvas 9:16 -->
+      <section class="stage-panel" aria-label="Aperçu Wrapped 9:16">
+        <div class="phone-frame">
+          <canvas id="wrapped-canvas" width="1080" height="1920"></canvas>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="assets/app.js"></script>
+</body>
+</html>
