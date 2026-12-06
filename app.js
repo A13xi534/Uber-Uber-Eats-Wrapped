@@ -35,6 +35,7 @@
     allRecords: [],
     records: [],
     selectedYear: 'all',
+    hideAddresses: true,
     isDemo: false,
     stats: null,
     loadedFiles: [],
@@ -57,6 +58,7 @@
   const btnReset = document.getElementById('btn-reset');
   const yearFilterRow = document.getElementById('year-filter-row');
   const yearSelect = document.getElementById('year-select');
+  const chkHideAddresses = document.getElementById('chk-hide-addresses');
   const fileStatus = document.getElementById('file-status');
 
   const slidePills = document.getElementById('slide-pills');
@@ -374,6 +376,28 @@
     );
   }
 
+  function simplifyAddress(rawDest, cityName) {
+    const cityFallback = cityName ? String(cityName).trim() : '';
+    if (!rawDest) return cityFallback || 'Trajet Uber';
+
+    const parts = String(rawDest)
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .filter((s) => !/^(france|fr|poland|pl|uk|usa|united states)$/i.test(s));
+
+    if (parts.length >= 2) {
+      // Drop the first street-level part if it looks like a street address
+      const firstLooksStreet = /^\d+|^(rue|avenue|av\.|boulevard|bd|all[eé]e|impasse|place|ul\.|aleja|al\.)\b/i.test(parts[0]);
+      const candidate = firstLooksStreet ? parts[1] : parts[0];
+      const cleaned = candidate.replace(/\b\d{4,5}\b|\b\d{2}-\d{3}\b/g, '').trim();
+      if (cleaned) return cleaned;
+    }
+
+    const single = parts[0] ? parts[0].replace(/\b\d{4,5}\b|\b\d{2}-\d{3}\b/g, '').trim() : '';
+    return single || cityFallback || 'Trajet Uber';
+  }
+
   function normalizeRecords(rawItems, sourceName = '') {
     const normalized = [];
     const eatsOrderMap = new Map();
@@ -412,6 +436,7 @@
         'dropoffaddress', 'destinationstring', 'destination', 'dropoff',
         'endaddress', 'begintripstring', 'pickupaddress', 'cityname', 'city'
       ]);
+      const cityName = pickField(map, ['cityname', 'city']);
       const productType = pickField(map, ['producttypename', 'producttype', 'service', 'type', 'tripproduct']);
 
       let category = 'trips';
@@ -424,6 +449,26 @@
       const label = String(
         restaurant || destination || productType || pickField(map, ['items', 'itemname', 'title', 'name']) || 'Trajet / Commande'
       ).trim();
+      const areaLabel = category === 'trips' ? simplifyAddress(destination, cityName) : label;
+
+      // Distance (km) and duration (seconds) for Uber trips
+      const distKmRaw = parseAmount(pickField(map, ['distancekm']));
+      const distMilesRaw = parseAmount(pickField(map, ['tripdistancemiles', 'faredistancemiles']));
+      const distanceKm = distKmRaw !== null
+        ? Math.max(0, distKmRaw)
+        : (distMilesRaw !== null ? Math.max(0, distMilesRaw * 1.60934) : 0);
+
+      const durSecRaw = parseAmount(pickField(map, ['tripdurationseconds']));
+      const durMinRaw = parseAmount(pickField(map, ['faredurationminutes']));
+      const durationSec = durSecRaw !== null
+        ? Math.max(0, durSecRaw)
+        : (durMinRaw !== null ? Math.max(0, durMinRaw * 60) : 0);
+
+      // Item name & quantity for Uber Eats
+      const itemNameRaw = pickField(map, ['itemname']);
+      const itemQtyRaw = parseAmount(pickField(map, ['itemquantity', 'quantity']));
+      const itemQty = itemQtyRaw !== null && itemQtyRaw > 0 ? Math.round(itemQtyRaw) : 1;
+      const rowItems = itemNameRaw ? [{ name: String(itemNameRaw).trim(), qty: itemQty }] : [];
 
       // Require at least a valid amount or a valid date to consider the row usable
       if (amount === null && date === null) continue;
@@ -444,10 +489,19 @@
             amount: safeAmount,
             hasOrderTotal: orderPriceRaw !== null,
             currencySymbol,
-            label
+            label,
+            areaLabel,
+            distanceKm: 0,
+            durationSec: 0,
+            items: rowItems.slice()
           });
-        } else if (!existing.hasOrderTotal && orderPriceRaw === null) {
-          existing.amount += safeAmount;
+        } else {
+          if (!existing.hasOrderTotal && orderPriceRaw === null) {
+            existing.amount += safeAmount;
+          }
+          if (rowItems.length > 0) {
+            existing.items.push(...rowItems);
+          }
         }
         continue;
       }
@@ -462,7 +516,11 @@
         date,
         amount: amount !== null ? Math.max(0, amount) : 0,
         currencySymbol,
-        label
+        label,
+        areaLabel,
+        distanceKm,
+        durationSec,
+        items: rowItems
       });
     }
 
@@ -473,7 +531,11 @@
         date: entry.date,
         amount: entry.amount,
         currencySymbol: entry.currencySymbol,
-        label: entry.label
+        label: entry.label,
+        areaLabel: entry.areaLabel,
+        distanceKm: entry.distanceKm,
+        durationSec: entry.durationSec,
+        items: entry.items
       });
     }
 
@@ -498,9 +560,12 @@
     let tripsCount = 0;
     let eatsSpent = 0;
     let tripsSpent = 0;
+    let totalDistanceKm = 0;
+    let totalDurationSec = 0;
 
     const eatsPlaceMap = new Map();
     const tripPlaceMap = new Map();
+    const eatsItemMap = new Map();
     const monthlyCounts = new Array(12).fill(0);
     const monthlySpent = new Array(12).fill(0);
     const hourlyCounts = new Array(24).fill(0);
@@ -515,7 +580,10 @@
       const amount = convertAmount(r.amount, r.currencySymbol, currencySymbol);
       totalSpent += amount;
 
-      const key = r.label || 'Autre';
+      const key = (r.category === 'trips' && state.hideAddresses)
+        ? (r.areaLabel || r.label || 'Trajet Uber')
+        : (r.label || 'Autre');
+
       if (r.category === 'eats') {
         eatsCount += 1;
         eatsSpent += amount;
@@ -523,9 +591,18 @@
         prev.count += 1;
         prev.spent += amount;
         eatsPlaceMap.set(key, prev);
+
+        if (Array.isArray(r.items)) {
+          for (const it of r.items) {
+            if (!it.name) continue;
+            eatsItemMap.set(it.name, (eatsItemMap.get(it.name) || 0) + (it.qty || 1));
+          }
+        }
       } else {
         tripsCount += 1;
         tripsSpent += amount;
+        totalDistanceKm += r.distanceKm || 0;
+        totalDurationSec += r.durationSec || 0;
         const prev = tripPlaceMap.get(key) || { name: key, count: 0, spent: 0 };
         prev.count += 1;
         prev.spent += amount;
@@ -552,6 +629,10 @@
     const topTripPlaces = Array.from(tripPlaceMap.values())
       .sort((a, b) => b.count - a.count || b.spent - a.spent)
       .slice(0, 5);
+
+    const topEatsItems = Array.from(eatsItemMap.entries())
+      .map(([name, count]) => ({ name, count }))
+      .sort((a, b) => b.count - a.count);
 
     const topPlaces = topEatsPlaces.length > 0 ? topEatsPlaces : topTripPlaces;
 
@@ -589,6 +670,9 @@
       tripsSpent,
       eatsAvg,
       tripsAvg,
+      totalDistanceKm,
+      totalDurationSec,
+      topEatsItem: topEatsItems[0] || null,
       topPlaces,
       topEatsPlaces,
       topTripPlaces,
@@ -775,6 +859,14 @@
     c.restore();
   }
 
+  function formatDuration(totalSeconds) {
+    const mins = Math.round((totalSeconds || 0) / 60);
+    if (mins <= 0) return '';
+    const h = Math.floor(mins / 60);
+    const m = mins % 60;
+    return h > 0 ? `${h}h ${String(m).padStart(2, '0')}m` : `${m} min`;
+  }
+
   function renderCategoryWrappedSlide(c, stats, p, animTime, cfg) {
     drawWrappedBackground(c, cfg.palette, animTime);
     drawSlideChrome(c, cfg.slideIdx, stats.yearLabel);
@@ -798,22 +890,28 @@
     const animSpent = cfg.spent * easeOutCubic(p);
     c.save();
     c.globalAlpha = e2;
-    roundRectPath(c, 80, 440, CANVAS_W - 160, 290, 36);
+    roundRectPath(c, 80, 435, CANVAS_W - 160, 295, 36);
     c.fillStyle = 'rgba(255,255,255,0.09)';
     c.fill();
 
     c.textAlign = 'center';
     c.fillStyle = '#ffffff';
     c.font = '900 100px Inter, Segoe UI, sans-serif';
-    c.fillText(formatMoney(animSpent, stats.currencySymbol), CANVAS_W / 2, 575);
+    c.fillText(formatMoney(animSpent, stats.currencySymbol), CANVAS_W / 2, 565);
 
     c.fillStyle = cfg.eyebrowColor;
     c.font = '700 34px Inter, Segoe UI, sans-serif';
     c.fillText(
       `${cfg.count} ${cfg.unitLabel} • Moyenne ${formatMoney(cfg.avg, stats.currencySymbol)}`,
       CANVAS_W / 2,
-      670
+      642
     );
+
+    if (cfg.extraLine) {
+      c.fillStyle = 'rgba(255,255,255,0.85)';
+      c.font = '600 28px Inter, Segoe UI, sans-serif';
+      c.fillText(truncateText(c, cfg.extraLine, CANVAS_W - 220), CANVAS_W / 2, 698);
+    }
     c.restore();
 
     // Top 4 places for this service
@@ -886,6 +984,10 @@
   }
 
   function renderSlide1Eats(c, stats, p, animTime) {
+    const favItemLine = stats.topEatsItem
+      ? `🍽️ Article favori : ${stats.topEatsItem.name} (${stats.topEatsItem.count}x)`
+      : '';
+
     renderCategoryWrappedSlide(c, stats, p, animTime, {
       slideIdx: 1,
       palette: ['#071b16', '#0e2d23', '#080b12', '#06c167', '#34d399'],
@@ -896,6 +998,7 @@
       count: stats.eatsCount,
       avg: stats.eatsAvg,
       unitLabel: stats.eatsCount > 1 ? 'commandes' : 'commande',
+      extraLine: favItemLine,
       listTitle: 'Top restos & supermarchés',
       places: stats.topEatsPlaces,
       emptyText: 'Aucune commande Uber Eats détectée',
@@ -905,6 +1008,11 @@
   }
 
   function renderSlide2Trips(c, stats, p, animTime) {
+    const kmStr = stats.totalDistanceKm > 0 ? `${Math.round(stats.totalDistanceKm)} km` : '';
+    const durStr = formatDuration(stats.totalDurationSec);
+    const extraParts = [kmStr, durStr].filter(Boolean);
+    const tripExtraLine = extraParts.length > 0 ? `🛣️ ${extraParts.join(' • ')}` : '';
+
     renderCategoryWrappedSlide(c, stats, p, animTime, {
       slideIdx: 2,
       palette: ['#0b1633', '#132659', '#080b14', '#276ef1', '#38bdf8'],
@@ -915,7 +1023,8 @@
       count: stats.tripsCount,
       avg: stats.tripsAvg,
       unitLabel: stats.tripsCount > 1 ? 'trajets' : 'trajet',
-      listTitle: 'Top destinations',
+      extraLine: tripExtraLine,
+      listTitle: state.hideAddresses ? 'Top zones & villes' : 'Top destinations',
       places: stats.topTripPlaces,
       emptyText: 'Aucun trajet Uber détecté',
       highlightBg: 'rgba(56, 189, 248, 0.2)',
@@ -1362,17 +1471,83 @@
     }
   }
 
-  function exportSlidePng(slideIndex) {
+  function crc32(bytes) {
+    let crc = 0xffffffff;
+    for (let i = 0; i < bytes.length; i += 1) {
+      crc ^= bytes[i];
+      for (let b = 0; b < 8; b += 1) {
+        crc = (crc & 1) ? ((crc >>> 1) ^ 0xedb88320) : (crc >>> 1);
+      }
+    }
+    return (crc ^ 0xffffffff) >>> 0;
+  }
+
+  function buildZipBlob(files) {
+    const encoder = new TextEncoder();
+    const localParts = [];
+    const centralParts = [];
+    let offset = 0;
+
+    for (const file of files) {
+      const nameBytes = encoder.encode(file.name);
+      const data = file.bytes;
+      const sum = crc32(data);
+
+      const localHeader = new Uint8Array(30 + nameBytes.length);
+      const lv = new DataView(localHeader.buffer);
+      lv.setUint32(0, 0x04034b50, true);
+      lv.setUint16(4, 20, true);
+      lv.setUint16(8, 0, true); // Store (uncompressed PNG)
+      lv.setUint32(14, sum, true);
+      lv.setUint32(18, data.length, true);
+      lv.setUint32(22, data.length, true);
+      lv.setUint16(26, nameBytes.length, true);
+      localHeader.set(nameBytes, 30);
+
+      localParts.push(localHeader, data);
+
+      const centralHeader = new Uint8Array(46 + nameBytes.length);
+      const cv = new DataView(centralHeader.buffer);
+      cv.setUint32(0, 0x02014b50, true);
+      cv.setUint16(4, 20, true);
+      cv.setUint16(6, 20, true);
+      cv.setUint16(10, 0, true);
+      cv.setUint32(16, sum, true);
+      cv.setUint32(20, data.length, true);
+      cv.setUint32(24, data.length, true);
+      cv.setUint16(28, nameBytes.length, true);
+      cv.setUint32(42, offset, true);
+      centralHeader.set(nameBytes, 46);
+
+      centralParts.push(centralHeader);
+      offset += localHeader.length + data.length;
+    }
+
+    const centralSize = centralParts.reduce((acc, part) => acc + part.length, 0);
+    const eocd = new Uint8Array(22);
+    const ev = new DataView(eocd.buffer);
+    ev.setUint32(0, 0x06054b50, true);
+    ev.setUint16(8, files.length, true);
+    ev.setUint16(10, files.length, true);
+    ev.setUint32(12, centralSize, true);
+    ev.setUint32(16, offset, true);
+
+    return new Blob([...localParts, ...centralParts, eocd], { type: 'application/zip' });
+  }
+
+  function renderSlideToBlob(slideIndex) {
     return new Promise((resolve) => {
       renderFrame(slideIndex, 1, performance.now());
-      canvas.toBlob((blob) => {
-        if (blob) {
-          const slug = SLIDE_META[slideIndex]?.id || `slide-${slideIndex + 1}`;
-          triggerDownload(blob, `uber-wrapped-${slideIndex + 1}-${slug}.png`);
-        }
-        resolve();
-      }, 'image/png');
+      canvas.toBlob((blob) => resolve(blob), 'image/png');
     });
+  }
+
+  async function exportSlidePng(slideIndex) {
+    const blob = await renderSlideToBlob(slideIndex);
+    if (blob) {
+      const slug = SLIDE_META[slideIndex]?.id || `slide-${slideIndex + 1}`;
+      triggerDownload(blob, `uber-wrapped-${slideIndex + 1}-${slug}.png`);
+    }
   }
 
   async function exportAllPngs() {
@@ -1381,17 +1556,26 @@
     togglePlay(false);
 
     progressWrap.classList.remove('hidden');
+    const zipEntries = [];
+
     for (let i = 0; i < SLIDE_COUNT; i += 1) {
       const pct = Math.round(((i + 1) / SLIDE_COUNT) * 100);
-      progressLabel.textContent = `Export PNG ${i + 1}/${SLIDE_COUNT}...`;
+      progressLabel.textContent = `Génération PNG ${i + 1}/${SLIDE_COUNT}...`;
       progressPct.textContent = `${pct} %`;
       progressFill.style.width = `${pct}%`;
 
-      await exportSlidePng(i);
-      await new Promise((r) => setTimeout(r, 260));
+      const blob = await renderSlideToBlob(i);
+      if (blob) {
+        const slug = SLIDE_META[i]?.id || `slide-${i + 1}`;
+        const bytes = new Uint8Array(await blob.arrayBuffer());
+        zipEntries.push({ name: `uber-wrapped-${i + 1}-${slug}.png`, bytes });
+      }
     }
 
-    progressLabel.textContent = 'Toutes les cartes PNG ont été téléchargées !';
+    const zipBlob = buildZipBlob(zipEntries);
+    triggerDownload(zipBlob, 'uber-wrapped-cartes.zip');
+
+    progressLabel.textContent = 'Archive .zip des 5 cartes téléchargée !';
     setTimeout(() => progressWrap.classList.add('hidden'), 2500);
     goToSlide(state.currentSlide);
     if (wasPlaying) togglePlay(true);
@@ -1523,6 +1707,12 @@
   yearSelect.addEventListener('change', () => {
     state.selectedYear = yearSelect.value;
     applyYearFilter();
+  });
+  chkHideAddresses.addEventListener('change', () => {
+    state.hideAddresses = chkHideAddresses.checked;
+    if (state.records.length > 0) {
+      state.stats = computeStats(state.records);
+    }
   });
 
   btnPrev.addEventListener('click', () => {
