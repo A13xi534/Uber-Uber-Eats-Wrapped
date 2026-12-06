@@ -24,7 +24,9 @@
   ];
 
   const state = {
+    allRecords: [],
     records: [],
+    selectedYear: 'all',
     stats: null,
     loadedFiles: [],
     currentSlide: 0,
@@ -44,6 +46,8 @@
   const fileInput = document.getElementById('file-input');
   const btnDemo = document.getElementById('btn-demo');
   const btnReset = document.getElementById('btn-reset');
+  const yearFilterRow = document.getElementById('year-filter-row');
+  const yearSelect = document.getElementById('year-select');
   const fileStatus = document.getElementById('file-status');
 
   const slidePills = document.getElementById('slide-pills');
@@ -58,6 +62,98 @@
   const progressLabel = document.getElementById('export-progress-label');
   const progressPct = document.getElementById('export-progress-pct');
   const progressFill = document.getElementById('export-progress-fill');
+
+  // =========================================================================
+  // Dependency-Free ZIP Reader (Deflate-Raw via DecompressionStream)
+  // =========================================================================
+  const IGNORED_ZIP_PATTERNS = [
+    'app_analytics',
+    'communications_',
+    'customer_support',
+    'payment_methods',
+    'saved_locations',
+    'profile_information',
+    'ratings_received'
+  ];
+
+  function shouldReadZipEntry(entryName) {
+    const lower = entryName.toLowerCase();
+    if (!lower.endsWith('.csv') && !lower.endsWith('.json')) return false;
+    return !IGNORED_ZIP_PATTERNS.some((pat) => lower.includes(pat));
+  }
+
+  async function decompressRawDeflate(compressedBytes) {
+    if (typeof DecompressionStream === 'undefined') {
+      throw new Error('DecompressionStream non supporté par ce navigateur.');
+    }
+    const ds = new DecompressionStream('deflate-raw');
+    const writer = ds.writable.getWriter();
+    writer.write(compressedBytes);
+    writer.close();
+    const buf = await new Response(ds.readable).arrayBuffer();
+    return new Uint8Array(buf);
+  }
+
+  async function extractZipTextEntries(arrayBuffer) {
+    const view = new DataView(arrayBuffer);
+    const bytes = new Uint8Array(arrayBuffer);
+
+    // Find End of Central Directory (0x06054b50)
+    let eocdOffset = -1;
+    const minOffset = Math.max(0, bytes.length - 65557);
+    for (let i = bytes.length - 22; i >= minOffset; i -= 1) {
+      if (view.getUint32(i, true) === 0x06054b50) {
+        eocdOffset = i;
+        break;
+      }
+    }
+    if (eocdOffset === -1) {
+      throw new Error('Archive ZIP invalide (EOCD introuvable).');
+    }
+
+    const totalEntries = view.getUint16(eocdOffset + 10, true);
+    let cdOffset = view.getUint32(eocdOffset + 16, true);
+    const decoder = new TextDecoder('utf-8');
+    const results = [];
+
+    for (let idx = 0; idx < totalEntries; idx += 1) {
+      if (view.getUint32(cdOffset, true) !== 0x02014b50) break;
+
+      const method = view.getUint16(cdOffset + 10, true);
+      const compSize = view.getUint32(cdOffset + 20, true);
+      const nameLen = view.getUint16(cdOffset + 28, true);
+      const extraLen = view.getUint16(cdOffset + 30, true);
+      const commentLen = view.getUint16(cdOffset + 32, true);
+      const localHeaderOffset = view.getUint32(cdOffset + 42, true);
+
+      const entryName = decoder.decode(bytes.subarray(cdOffset + 46, cdOffset + 46 + nameLen));
+      cdOffset += 46 + nameLen + extraLen + commentLen;
+
+      if (!shouldReadZipEntry(entryName)) continue;
+
+      if (view.getUint32(localHeaderOffset, true) !== 0x04034b50) continue;
+      const localNameLen = view.getUint16(localHeaderOffset + 26, true);
+      const localExtraLen = view.getUint16(localHeaderOffset + 28, true);
+      const dataStart = localHeaderOffset + 30 + localNameLen + localExtraLen;
+      const compData = bytes.subarray(dataStart, dataStart + compSize);
+
+      let rawData;
+      if (method === 0) {
+        rawData = compData;
+      } else if (method === 8) {
+        rawData = await decompressRawDeflate(compData);
+      } else {
+        continue;
+      }
+
+      results.push({
+        name: entryName,
+        text: decoder.decode(rawData)
+      });
+    }
+
+    return results;
+  }
 
   // =========================================================================
   // CSV & JSON Parsing
@@ -270,6 +366,7 @@
 
   function normalizeRecords(rawItems, sourceName = '') {
     const normalized = [];
+    const eatsOrderMap = new Map();
     const lowerSource = sourceName.toLowerCase();
 
     for (const item of rawItems) {
@@ -277,27 +374,35 @@
       const map = buildNormalizedMap(item);
 
       const status = pickField(map, ['orderstatus', 'tripstatus', 'status', 'state']);
-      if (isCancelledStatus(status)) continue;
+      const isCompletedFlag = pickField(map, ['iscompleted']);
+      if (isCancelledStatus(status) || String(isCompletedFlag).toLowerCase() === 'false') {
+        continue;
+      }
 
       const rawDate = pickField(map, [
-        'ordertime', 'requesttime', 'begintriptime', 'dropofftime',
+        'ordertime', 'requesttime', 'requesttimelocal', 'requesttimestamplocal',
+        'finaldeliverytimelocal', 'begintriptimelocal', 'begintriptimestamplocal',
+        'begintriptime', 'dropofftime', 'dropofftimestamplocal', 'processeddate',
         'date', 'timestamp', 'createdat', 'time', 'orderdate', 'tripdate'
       ]);
       const date = parseDate(rawDate);
 
-      const rawAmount = pickField(map, [
-        'totalcharged', 'fareamount', 'totalamount', 'amount',
-        'total', 'price', 'fare', 'itemprice', 'cost', 'subtotal'
+      const orderPriceRaw = pickField(map, [
+        'orderprice', 'totalcharged', 'fareamount', 'originalfarelocal',
+        'clientupfrontfarelocal', 'totalamount', 'amount', 'total', 'price', 'fare', 'cost'
       ]);
+      const itemPriceRaw = pickField(map, ['itemprice', 'skupricelocal', 'subtotal']);
+      const rawAmount = orderPriceRaw !== null ? orderPriceRaw : itemPriceRaw;
       const amount = parseAmount(rawAmount);
 
       const restaurant = pickField(map, [
         'restaurantname', 'restaurant', 'merchantname', 'merchant', 'storename', 'vendor'
       ]);
       const destination = pickField(map, [
-        'dropoffaddress', 'destination', 'dropoff', 'endaddress', 'pickupaddress', 'city'
+        'dropoffaddress', 'destinationstring', 'destination', 'dropoff',
+        'endaddress', 'begintripstring', 'pickupaddress', 'cityname', 'city'
       ]);
-      const productType = pickField(map, ['producttype', 'service', 'type', 'tripproduct']);
+      const productType = pickField(map, ['producttypename', 'producttype', 'service', 'type', 'tripproduct']);
 
       let category = 'trips';
       if (restaurant || lowerSource.includes('eat') || lowerSource.includes('order')) {
@@ -307,7 +412,7 @@
       }
 
       const label = String(
-        restaurant || destination || productType || pickField(map, ['items', 'title', 'name']) || 'Trajet / Commande'
+        restaurant || destination || productType || pickField(map, ['items', 'itemname', 'title', 'name']) || 'Trajet / Commande'
       ).trim();
 
       // Require at least a valid amount or a valid date to consider the row usable
@@ -315,6 +420,26 @@
 
       const rawCurrency = pickField(map, ['currency', 'currencycode', 'curr']);
       const currencySymbol = detectCurrencySymbol(rawAmount, rawCurrency);
+      const orderUuid = pickField(map, ['orderuuid']);
+
+      if (category === 'eats' && orderUuid) {
+        const key = String(orderUuid);
+        const existing = eatsOrderMap.get(key);
+        const safeAmount = amount !== null ? Math.max(0, amount) : 0;
+        if (!existing) {
+          eatsOrderMap.set(key, {
+            category,
+            date,
+            amount: safeAmount,
+            hasOrderTotal: orderPriceRaw !== null,
+            currencySymbol,
+            label
+          });
+        } else if (!existing.hasOrderTotal && orderPriceRaw === null) {
+          existing.amount += safeAmount;
+        }
+        continue;
+      }
 
       normalized.push({
         category,
@@ -322,6 +447,16 @@
         amount: amount !== null ? Math.max(0, amount) : 0,
         currencySymbol,
         label
+      });
+    }
+
+    for (const entry of eatsOrderMap.values()) {
+      normalized.push({
+        category: entry.category,
+        date: entry.date,
+        amount: entry.amount,
+        currencySymbol: entry.currencySymbol,
+        label: entry.label
       });
     }
 
@@ -994,6 +1129,40 @@
     btnExportVideo.disabled = !hasData || busy;
   }
 
+  function updateYearFilter() {
+    const years = Array.from(
+      new Set(state.allRecords.filter((r) => r.date).map((r) => r.date.getFullYear()))
+    ).sort((a, b) => b - a);
+
+    yearSelect.innerHTML = '<option value="all">Toutes les années</option>';
+    for (const y of years) {
+      const opt = document.createElement('option');
+      opt.value = String(y);
+      opt.textContent = String(y);
+      yearSelect.appendChild(opt);
+    }
+
+    if (years.length > 1) {
+      yearFilterRow.classList.remove('hidden');
+      yearSelect.value = state.selectedYear;
+    } else {
+      yearFilterRow.classList.add('hidden');
+      state.selectedYear = 'all';
+    }
+  }
+
+  function applyYearFilter() {
+    if (state.selectedYear === 'all') {
+      state.records = state.allRecords.slice();
+    } else {
+      const targetYear = Number(state.selectedYear);
+      state.records = state.allRecords.filter((r) => r.date && r.date.getFullYear() === targetYear);
+    }
+    state.stats = computeStats(state.records);
+    goToSlide(0);
+    updateControlsAvailability();
+  }
+
   function applyLoadedRecords(newRecords, fileNames, warnings = []) {
     if (newRecords.length === 0) {
       const warnMsg = warnings.length > 0
@@ -1003,19 +1172,35 @@
       return;
     }
 
-    state.records = state.records.concat(newRecords);
+    state.allRecords = state.allRecords.concat(newRecords);
     state.loadedFiles = state.loadedFiles.concat(fileNames);
-    state.stats = computeStats(state.records);
-    goToSlide(0);
+    updateYearFilter();
+    applyYearFilter();
     togglePlay(true);
-    updateControlsAvailability();
 
-    const summary = `${state.records.length} élément(s) chargé(s) depuis ${state.loadedFiles.length} fichier(s).`;
+    const summary = `${state.allRecords.length} élément(s) chargé(s) depuis ${state.loadedFiles.length} source(s).`;
     if (warnings.length > 0) {
       setStatus(`${summary} Avertissement : ${warnings.join(' ')}`, 'warn');
     } else {
       setStatus(summary, 'ok');
     }
+  }
+
+  function parseTextByName(text, fileName) {
+    const lower = fileName.toLowerCase();
+    let rawItems = [];
+    if (lower.endsWith('.json')) {
+      rawItems = extractJsonRecords(JSON.parse(text));
+    } else if (lower.endsWith('.csv')) {
+      rawItems = parseCSV(text);
+    } else {
+      try {
+        rawItems = extractJsonRecords(JSON.parse(text));
+      } catch {
+        rawItems = parseCSV(text);
+      }
+    }
+    return normalizeRecords(rawItems, fileName);
   }
 
   async function handleFiles(fileList) {
@@ -1028,25 +1213,35 @@
 
     for (const file of files) {
       try {
-        const text = await file.text();
         const lower = file.name.toLowerCase();
-        let rawItems = [];
 
-        if (lower.endsWith('.json')) {
-          const parsed = JSON.parse(text);
-          rawItems = extractJsonRecords(parsed);
-        } else if (lower.endsWith('.csv')) {
-          rawItems = parseCSV(text);
-        } else {
-          // Try JSON first, then CSV
-          try {
-            rawItems = extractJsonRecords(JSON.parse(text));
-          } catch {
-            rawItems = parseCSV(text);
+        if (lower.endsWith('.zip')) {
+          setStatus(`Extraction de l'archive « ${file.name} » en local...`);
+          const buf = await file.arrayBuffer();
+          const entries = await extractZipTextEntries(buf);
+          let zipCount = 0;
+
+          for (const entry of entries) {
+            try {
+              const normalized = parseTextByName(entry.text, entry.name);
+              if (normalized.length > 0) {
+                collected.push(...normalized);
+                okNames.push(entry.name.split('/').pop());
+                zipCount += normalized.length;
+              }
+            } catch {
+              // Ignore non-tabular entries inside the archive
+            }
           }
+
+          if (zipCount === 0) {
+            warnings.push(`Aucun trajet ou commande exploitable trouvé dans « ${file.name} ».`);
+          }
+          continue;
         }
 
-        const normalized = normalizeRecords(rawItems, file.name);
+        const text = await file.text();
+        const normalized = parseTextByName(text, file.name);
         if (normalized.length === 0) {
           warnings.push(`« ${file.name} » ne contient aucune ligne exploitable.`);
         } else {
@@ -1095,15 +1290,18 @@
   }
 
   function resetAll(updateMsg = true) {
+    state.allRecords = [];
     state.records = [];
+    state.selectedYear = 'all';
     state.stats = null;
     state.loadedFiles = [];
     state.isPlaying = false;
     btnPlay.textContent = '▶ Lecture auto';
+    yearFilterRow.classList.add('hidden');
     goToSlide(0);
     updateControlsAvailability();
     if (updateMsg) {
-      setStatus('Aucun fichier chargé. Utilisez vos exports Uber ou testez avec la démo.');
+      setStatus('Aucun fichier chargé. Déposez votre archive .zip Uber ou testez avec la démo.');
     }
   }
 
@@ -1281,6 +1479,10 @@
 
   btnDemo.addEventListener('click', loadDemoData);
   btnReset.addEventListener('click', () => resetAll(true));
+  yearSelect.addEventListener('change', () => {
+    state.selectedYear = yearSelect.value;
+    applyYearFilter();
+  });
 
   btnPrev.addEventListener('click', () => {
     togglePlay(false);

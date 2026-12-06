@@ -17,13 +17,14 @@ Application web statique permettant de transformer vos exports de données **Ube
 1. Connectez-vous sur [account.uber.com](https://account.uber.com/) ou dans l'application Uber.
 2. Allez dans **Confidentialité** → **Télécharger vos données** (*Download your data*).
 3. Demandez l'export de votre archive et téléchargez-la une fois prête.
-4. Décompressez l'archive et repérez les fichiers `.csv` ou `.json` liés à vos courses (*Trips*) et/ou commandes (*Uber Eats / Orders*).
+4. **Déposez directement le fichier `.zip`** dans l'application (ou extrayez `Uber Data/Eats/eats_order_details-0.csv` et `Uber Data/Rider/rider_lifetime_trips-0.csv`).
 
 ---
 
 ## Fonctionnalités
 
-- **Import tolérant :** glisser-déposer ou sélection multiple de fichiers `.csv` et `.json`, avec détection souple des colonnes/champs (dates, montants avec symboles ou virgules, restaurants, destinations, statuts).
+- **Import direct `.zip`, `.csv` et `.json` :** déposez l'archive `.zip` Uber complète — le dézippage s'effectue 100 % en local dans le navigateur (via `DecompressionStream`), en ignorant automatiquement les fichiers de télémétrie (`*_app_analytics*.csv`) et en dédupliquant les commandes Uber Eats par `Order_UUID`.
+- **Filtre par année :** si vos données couvrent plusieurs années, choisissez « Toutes les années » ou une année précise.
 - **Mode démo intégré :** bouton **« Charger la démo »** utilisant `sample-data/sample_eats.csv` et `sample-data/sample_trips.json`.
 - **5 diapositives animées (`1080×1920`) :**
   1. **Intro** (volume total et répartition Eats / Courses)

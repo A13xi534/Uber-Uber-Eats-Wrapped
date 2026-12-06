@@ -26,12 +26,12 @@
       <!-- Panneau gauche : Import & Exports -->
       <aside class="control-panel">
         <section class="card">
-          <h2>1. Vos données (.csv / .json)</h2>
-          <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Déposer des fichiers CSV ou JSON">
-            <input id="file-input" type="file" accept=".csv,.json,text/csv,application/json" multiple hidden />
+          <h2>1. Vos données (.zip / .csv / .json)</h2>
+          <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Déposer une archive ZIP ou des fichiers CSV/JSON">
+            <input id="file-input" type="file" accept=".zip,.csv,.json,application/zip,text/csv,application/json" multiple hidden />
             <div class="dropzone-icon" aria-hidden="true">📂</div>
-            <p class="dropzone-title">Glissez-déposez vos exports ici</p>
-            <p class="dropzone-hint">ou cliquez pour sélectionner un ou plusieurs fichiers <code>.csv</code> / <code>.json</code></p>
+            <p class="dropzone-title">Glissez-déposez votre export Uber ici</p>
+            <p class="dropzone-hint">Archive <code>.zip</code> directe ou fichiers <code>.csv</code> / <code>.json</code></p>
           </div>
 
           <div class="actions-row">
@@ -43,8 +43,15 @@
             </button>
           </div>
 
+          <div id="year-filter-row" class="filter-row hidden">
+            <label for="year-select">Période affichée :</label>
+            <select id="year-select" class="select-input">
+              <option value="all">Toutes les années</option>
+            </select>
+          </div>
+
           <div id="file-status" class="status-box" aria-live="polite">
-            Aucun fichier chargé. Utilisez vos exports Uber ou testez avec la démo.
+            Aucun fichier chargé. Déposez votre archive <code>.zip</code> Uber ou testez avec la démo.
           </div>
         </section>
 
