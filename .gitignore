@@ -1,0 +1,17 @@
+# Personal Uber / Uber Eats exports
+*.zip
+exports/
+data/personal*
+personal_data/
+*.csv
+*.json
+!sample-data/*.csv
+!sample-data/*.json
+
+# OS & Editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.swo
