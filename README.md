@@ -15,7 +15,7 @@ Application web statique permettant de transformer vos exports de données **Ube
 ## Récupérer vos données Uber / Uber Eats
 
 1. Connectez-vous sur [account.uber.com](https://account.uber.com/) ou dans l'application Uber.
-2. Allez dans **Confidentialité** → **Télécharger vos données** (*Download your data*).
+2. Allez dans **Confidentialité** → **Centre de Confidentialité**  → **Souhaitez-vous obtenir une copie de vos données personnelles?** → **Faire une demande**.
 3. Demandez l'export de votre archive et téléchargez-la une fois prête.
 4. **Déposez directement le fichier `.zip`** dans l'application (ou extrayez `Uber Data/Eats/eats_order_details-0.csv` et `Uber Data/Rider/rider_lifetime_trips-0.csv`).
 
