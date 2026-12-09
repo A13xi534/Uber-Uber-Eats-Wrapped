@@ -57,3 +57,58 @@ python -m http.server 8080
 Puis ouvrez `http://localhost:8080` dans votre navigateur.
 
 ---
+
+# Uber & Uber Eats Wrapped (100% Local)
+
+A static web application that lets you transform your **Uber** and **Uber Eats** data exports (.csv or .json) into an animated “Wrapped”-style retrospective in a **9:16** vertical aspect ratio (1080×1920). 
+
+## Absolute privacy
+
+-  **100% client-side**: no data is sent to an external server or stored remotely.
+-  File parsing, statistics calculation, <canvas> rendering, and image/video generation are performed entirely within your browser.
+-  The .gitignore file is configured to ignore your personal exports (*.csv, *.json, *.zip, exports/, data/personal*) while retaining the sample files in sample-data/.
+
+---
+
+## Retrieve Your Uber / Uber Eats Data
+
+Log in to account.uber.com or the Uber app.
+Go to **Privacy** → **Privacy Center** → **Would you like a copy of your personal data?** → **Submit a request**.
+Request the export of your archive and download it once it’s ready.
+**Upload the .zip file directly** to the app (or extract Uber Data/Eats/eats_order_details-0.csv and Uber Data/Rider/rider_lifetime_trips-0.csv).
+
+---
+
+## Features
+
+- **Direct import of `.zip`, `.csv`, and `.json`:** Upload the complete Uber `.zip` archive—unzipping occurs 100% locally in the browser (via `DecompressionStream`), automatically ignoring telemetry files (`*_app_analytics*.csv`) and deduplicating Uber Eats orders by `Order_UUID`.
+- **Filter by year:** If your data spans multiple years, choose “All years” or a specific year.
+- **Built-in demo mode:** **“Load demo”** button using `sample-data/sample_eats.csv` and `sample-data/sample_trips.json`.
+- **5 animated slides (`1080×1920`):**
+  1. **Intro** (total volume and Eats/Rides breakdown)
+  2. **Total Budget** (total bill, average receipt amount, Eats vs. Rides gauge)
+  3. **Top Favorites** (top 5 restaurants or destinations)
+  4. **Rhythm & Habits** (monthly activity and favorite time)
+  5. **Summary Map** (ready-to-share overview)
+- **Exports:**
+  - Download the interactive map as a **PNG** (`1080×1920`).
+  - Download all **5 PNG maps** in a single step.
+  - Record and download an **animated video** using `canvas.captureStream(30)` and `MediaRecorder`.
+
+### Video format limitations depending on the browser
+
+The app automatically detects the first `mimeType` supported by your browser (`video/webm;codecs=vp9`, `video/webm;codecs=vp8`, `video/webm`, or `video/mp4`):
+- **Chrome / Edge / Firefox:** typically export as `.webm` (VP9/VP8).
+- **Safari:** Depending on the version, `MediaRecorder` may export as `.mp4` or may not support `captureStream` in certain environments.
+
+---
+
+## Run Locally
+
+Since the **“Load Demo”** button uses `fetch()` on `sample-data/`, serve the folder via a small local HTTP server (instead of opening `index.html` via `file://`):
+
+```bash
+python -m http.server 8080
+```
+
+Then open `http://localhost:8080` in your browser.
