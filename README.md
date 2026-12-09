@@ -1,6 +1,7 @@
 # Uber & Uber Eats Wrapped (100 % Local)
 
 Application web statique permettant de transformer vos exports de données **Uber** et **Uber Eats** (`.csv` ou `.json`) en une rétrospective animée style *Wrapped* au format vertical **9:16** (`1080×1920`).
+English bellow
 
 ---
 
@@ -56,11 +57,3 @@ python -m http.server 8080
 Puis ouvrez `http://localhost:8080` dans votre navigateur.
 
 ---
-
-## Déployer sur GitHub Pages
-
-1. Créez un dépôt GitHub et poussez ce projet à la racine (avec `index.html`, `assets/`, `sample-data/`, `.gitignore` et `README.md`).
-2. Dans **Settings → Pages** de votre dépôt :
-   - **Source :** *Deploy from a branch*
-   - **Branch :** `main` (ou `master`) et dossier `/ (root)`
-3. Enregistrez : votre site statique sera accessible à l'adresse `https://<votre-utilisateur>.github.io/<votre-depot>/`.
