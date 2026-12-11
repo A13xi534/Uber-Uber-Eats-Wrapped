@@ -12,13 +12,19 @@
       <div class="brand">
         <span class="brand-badge">9:16</span>
         <div>
-          <h1>Uber &amp; Uber Eats Wrapped</h1>
-          <p class="subtitle">Générez votre rétrospective animée en local, sans aucun envoi de données.</p>
+          <h1 data-i18n="appTitle">Uber &amp; Uber Eats Wrapped</h1>
+          <p class="subtitle" data-i18n="appSubtitle">Générez votre rétrospective animée en local, sans aucun envoi de données.</p>
         </div>
       </div>
-      <div class="privacy-pill" title="Aucun serveur externe : tout est traité dans votre navigateur.">
-        <span class="dot"></span>
-        100 % local &amp; privé
+      <div class="topbar-actions">
+        <div class="lang-switch" role="group" aria-label="Langue / Language">
+          <button id="btn-lang-fr" class="lang-btn active" type="button">FR</button>
+          <button id="btn-lang-en" class="lang-btn" type="button">EN</button>
+        </div>
+        <div class="privacy-pill" data-i18n-title="privacyTitle" title="Aucun serveur externe : tout est traité dans votre navigateur.">
+          <span class="dot"></span>
+          <span data-i18n="privacyBadge">100 % local &amp; privé</span>
+        </div>
       </div>
     </header>
 
@@ -26,67 +32,87 @@
       <!-- Panneau gauche : Import & Exports -->
       <aside class="control-panel">
         <section class="card">
-          <h2>1. Vos données (.zip / .csv / .json)</h2>
+          <h2 data-i18n="step1Title">1. Vos données (.zip / .csv / .json)</h2>
           <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Déposer une archive ZIP ou des fichiers CSV/JSON">
             <input id="file-input" type="file" accept=".zip,.csv,.json,application/zip,text/csv,application/json" multiple hidden />
             <div class="dropzone-icon" aria-hidden="true">📂</div>
-            <p class="dropzone-title">Glissez-déposez votre export Uber ici</p>
-            <p class="dropzone-hint">Archive <code>.zip</code> directe ou fichiers <code>.csv</code> / <code>.json</code></p>
+            <p class="dropzone-title" data-i18n="dropTitle">Glissez-déposez votre export Uber ici</p>
+            <p class="dropzone-hint" data-i18n="dropHint">Archive <code>.zip</code> directe ou fichiers <code>.csv</code> / <code>.json</code></p>
           </div>
 
           <div class="actions-row">
-            <button id="btn-demo" class="btn btn-secondary" type="button">
+            <button id="btn-demo" class="btn btn-secondary" type="button" data-i18n="btnDemo">
               ✨ Charger la démo
             </button>
-            <button id="btn-reset" class="btn btn-ghost" type="button" disabled>
+            <button id="btn-reset" class="btn btn-ghost" type="button" disabled data-i18n="btnReset">
               Réinitialiser
             </button>
           </div>
 
           <div id="year-filter-row" class="filter-row hidden">
-            <label for="year-select">Période affichée :</label>
+            <label for="year-select" data-i18n="yearLabel">Période affichée :</label>
             <select id="year-select" class="select-input">
               <option value="all">Toutes les années</option>
             </select>
           </div>
 
+          <div class="filter-row">
+            <label for="theme-select" data-i18n="themeLabel">Thème visuel :</label>
+            <select id="theme-select" class="select-input">
+              <option value="default" data-i18n="themeDefault">Classique (Émeraude &amp; Bleu)</option>
+              <option value="midnight" data-i18n="themeMidnight">Minuit Néon</option>
+              <option value="coral" data-i18n="themeCoral">Sunset Corail</option>
+            </select>
+          </div>
+
           <label class="toggle-row" for="chk-hide-addresses">
             <input id="chk-hide-addresses" type="checkbox" checked />
-            <span>Masquer les adresses exactes (mode partage)</span>
+            <span data-i18n="hideAddresses">Masquer les adresses exactes (mode partage)</span>
           </label>
 
-          <div id="file-status" class="status-box" aria-live="polite">
-            Aucun fichier chargé. Déposez votre archive <code>.zip</code> Uber ou testez avec la démo.
+          <div id="file-status" class="status-box" aria-live="polite" data-i18n="statusEmpty">
+            Aucun fichier chargé. Déposez votre archive .zip Uber ou testez avec la démo.
           </div>
         </section>
 
         <section class="card">
-          <h2>2. Lecture &amp; Diapositives</h2>
+          <h2 data-i18n="step2Title">2. Lecture &amp; Diapositives</h2>
           <div class="slide-pills" id="slide-pills" role="tablist" aria-label="Sélection de diapositive">
-            <button class="pill active" data-slide="0" role="tab" aria-selected="true">1. Intro</button>
-            <button class="pill" data-slide="1" role="tab" aria-selected="false">2. Uber Eats</button>
-            <button class="pill" data-slide="2" role="tab" aria-selected="false">3. Uber Courses</button>
-            <button class="pill" data-slide="3" role="tab" aria-selected="false">4. Rythme</button>
-            <button class="pill" data-slide="4" role="tab" aria-selected="false">5. Récap</button>
+            <button class="pill active" data-slide="0" role="tab" aria-selected="true" data-i18n="pill0">1. Intro</button>
+            <button class="pill" data-slide="1" role="tab" aria-selected="false" data-i18n="pill1">2. Uber Eats</button>
+            <button class="pill" data-slide="2" role="tab" aria-selected="false" data-i18n="pill2">3. Uber Courses</button>
+            <button class="pill" data-slide="3" role="tab" aria-selected="false" data-i18n="pill3">4. Rythme</button>
+            <button class="pill" data-slide="4" role="tab" aria-selected="false" data-i18n="pill4">5. Récap</button>
           </div>
 
           <div class="player-controls">
-            <button id="btn-prev" class="btn btn-ghost" type="button" title="Diapositive précédente">◀ Préc.</button>
-            <button id="btn-play" class="btn btn-primary" type="button">▶ Lecture auto</button>
-            <button id="btn-next" class="btn btn-ghost" type="button" title="Diapositive suivante">Suiv. ▶</button>
+            <button id="btn-prev" class="btn btn-ghost" type="button" data-i18n="btnPrev">◀ Préc.</button>
+            <button id="btn-play" class="btn btn-primary" type="button" data-i18n="btnPlay">▶ Lecture auto</button>
+            <button id="btn-next" class="btn btn-ghost" type="button" data-i18n="btnNext">Suiv. ▶</button>
           </div>
+
+          <p class="shortcut-hint" data-i18n="shortcutHint">Raccourcis : ← / → pour naviguer, Espace pour lecture/pause.</p>
         </section>
 
         <section class="card">
-          <h2>3. Exporter (1080×1920)</h2>
+          <h2 data-i18n="step3Title">3. Exporter (1080×1920)</h2>
+
+          <label class="toggle-row audio-toggle" for="chk-video-audio">
+            <input id="chk-video-audio" type="checkbox" checked />
+            <span data-i18n="videoAudioLabel">Ajouter une ambiance sonore synthétique (vidéo)</span>
+          </label>
+
           <div class="export-stack">
-            <button id="btn-export-png" class="btn btn-secondary" type="button" disabled>
+            <button id="btn-export-png" class="btn btn-secondary" type="button" disabled data-i18n="btnExportPng">
               🖼️ Télécharger cette carte (PNG)
             </button>
-            <button id="btn-export-all-png" class="btn btn-secondary" type="button" disabled>
+            <button id="btn-export-all-png" class="btn btn-secondary" type="button" disabled data-i18n="btnExportZip">
               📦 Télécharger toutes les cartes (ZIP)
             </button>
-            <button id="btn-export-video" class="btn btn-accent" type="button" disabled>
+            <button id="btn-share-png" class="btn btn-secondary hidden" type="button" disabled data-i18n="btnSharePng">
+              📲 Partager cette carte
+            </button>
+            <button id="btn-export-video" class="btn btn-accent" type="button" disabled data-i18n="btnExportVideo">
               🎬 Enregistrer la vidéo complète
             </button>
           </div>
@@ -101,7 +127,7 @@
             </div>
           </div>
 
-          <p class="export-note">
+          <p class="export-note" data-i18n="exportNote">
             La vidéo est capturée directement depuis le canvas à 30 ips (format <code>.webm</code> ou <code>.mp4</code> selon votre navigateur).
           </p>
         </section>

@@ -73,6 +73,38 @@ h1 {
   font-size: 0.92rem;
 }
 
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.lang-switch {
+  display: inline-flex;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 3px;
+}
+
+.lang-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 5px 11px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.lang-btn.active {
+  background: var(--text);
+  color: #08090d;
+}
+
 .privacy-pill {
   display: inline-flex;
   align-items: center;
@@ -314,6 +346,22 @@ h1 {
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+.export-stack .btn.hidden {
+  display: none;
+}
+
+.audio-toggle {
+  margin-top: 0;
+  margin-bottom: 12px;
+}
+
+.shortcut-hint {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 0.78rem;
+  text-align: center;
 }
 
 .progress-wrap {

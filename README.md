@@ -1,114 +1,116 @@
 # Uber & Uber Eats Wrapped (100 % Local)
 
-Application web statique permettant de transformer vos exports de données **Uber** et **Uber Eats** (`.csv` ou `.json`) en une rétrospective animée style *Wrapped* au format vertical **9:16** (`1080×1920`).
-English bellow
+Application web statique permettant de transformer vos exports de données **Uber** et **Uber Eats** (`.zip`, `.csv` ou `.json`) en une rétrospective animée style *Wrapped* au format vertical **9:16** (`1080×1920`).
+
+*[English version below / Version anglaise ci-dessous](#uber--uber-eats-wrapped-100-client-side)*
 
 ---
 
 ## Confidentialité absolue
 
 - **100 % côté client :** aucune donnée n'est envoyée vers un serveur externe, ni stockée à distance.
-- Le parsing des fichiers, le calcul des statistiques, le rendu `<canvas>` et la génération des images/vidéos s'exécutent intégralement dans votre navigateur.
-- Le fichier `.gitignore` est configuré pour ignorer vos exports personnels (`*.csv`, `*.json`, `*.zip`, `exports/`, `data/personal*`) tout en conservant les fichiers fictifs de `sample-data/`.
+- Le dézippage, le parsing, le calcul des statistiques, le rendu `<canvas>` et la génération des images/vidéos s'exécutent intégralement dans votre navigateur.
+- **Mode partage :** une option activée par défaut masque les adresses de rue exactes sur vos courses Uber (affiche uniquement la ville/zone).
+- Le fichier `.gitignore` ignore vos exports personnels (`*.csv`, `*.json`, `*.zip`, `exports/`, `data/personal*`) tout en conservant `sample-data/`.
 
 ---
 
 ## Récupérer vos données Uber / Uber Eats
 
 1. Connectez-vous sur [account.uber.com](https://account.uber.com/) ou dans l'application Uber.
-2. Allez dans **Confidentialité** → **Centre de Confidentialité**  → **Souhaitez-vous obtenir une copie de vos données personnelles?** → **Faire une demande**.
+2. Allez dans **Confidentialité** → **Télécharger vos données** (*Download your data*).
 3. Demandez l'export de votre archive et téléchargez-la une fois prête.
-4. **Déposez directement le fichier `.zip`** dans l'application (ou extrayez `Uber Data/Eats/eats_order_details-0.csv` et `Uber Data/Rider/rider_lifetime_trips-0.csv`).
+4. **Déposez directement le fichier `.zip`** dans l'application (ou extrayez `eats_order_details-0.csv` et `rider_lifetime_trips-0.csv`).
 
 ---
 
 ## Fonctionnalités
 
-- **Import direct `.zip`, `.csv` et `.json` :** déposez l'archive `.zip` Uber complète — le dézippage s'effectue 100 % en local dans le navigateur (via `DecompressionStream`), en ignorant automatiquement les fichiers de télémétrie (`*_app_analytics*.csv`) et en dédupliquant les commandes Uber Eats par `Order_UUID`.
-- **Filtre par année :** si vos données couvrent plusieurs années, choisissez « Toutes les années » ou une année précise.
-- **Mode démo intégré :** bouton **« Charger la démo »** utilisant `sample-data/sample_eats.csv` et `sample-data/sample_trips.json`.
-- **5 diapositives animées (`1080×1920`) :**
-  1. **Intro** (volume total et répartition Eats / Courses)
-  2. **Budget total** (addition globale, ticket moyen, jauge Eats vs Courses)
-  3. **Top Favoris** (top 5 restaurants ou destinations)
-  4. **Rythme & Habitudes** (activité mensuelle et heure favorite)
-  5. **Carte récapitulative** (synthèse prête à partager)
-- **Exports :**
-  - Téléchargement de la carte active en **PNG** (`1080×1920`).
-  - Téléchargement des **5 cartes PNG** en une seule action.
-  - Enregistrement et téléchargement d'une **vidéo animée** via `canvas.captureStream(30)` et `MediaRecorder`.
+- **Bilingue FR / EN :** basculez à tout moment entre le français et l'anglais (interface + cartes générées).
+- **Import direct `.zip`, `.csv` et `.json` :** dézippage local sans librairie externe, déduplication automatique par `Order_UUID`, conversion multi-devises (`€`, `$`, `£`, `zł`, `CHF`) et filtre par année.
+- **3 thèmes visuels :** Classique (Émeraude & Bleu), Minuit Néon, Sunset Corail.
+- **5 diapositives animées (`1080×1920`) avec transitions fluides :**
+  1. **Intro** (volume total Eats + Courses)
+  2. **Uber Eats Wrapped** (budget, panier moyen, article favori, top 4 restaurants & supermarchés)
+  3. **Uber Courses Wrapped** (budget, prix moyen, distance en km, temps passé, gamme favorite, top 4 zones/destinations)
+  4. **Rythme & Habitudes** (activité mensuelle, jour de la semaine favori, heure favorite)
+  5. **Carte récapitulative finale** (synthèse + record de dépense)
+- **Exports & Partage :**
+  - Téléchargement de la carte active en **PNG** (`1080×1920`) ou partage natif sur mobile (`Web Share API`).
+  - Téléchargement des **5 cartes PNG dans une seule archive `.zip`**.
+  - Enregistrement vidéo (`canvas.captureStream(30)` + `MediaRecorder`) avec **ambiance sonore synthétique optionnelle** générée localement via Web Audio API.
+- **Raccourcis clavier :** `←` / `→` pour changer de diapositive, `Espace` pour lecture/pause.
 
 ### Limites du format vidéo selon le navigateur
 
-L'application détecte automatiquement le premier `mimeType` supporté par votre navigateur (`video/webm;codecs=vp9`, `video/webm;codecs=vp8`, `video/webm` ou `video/mp4`) :
+L'application détecte automatiquement le premier `mimeType` supporté (`video/webm;codecs=vp9`, `video/webm;codecs=vp8`, `video/webm` ou `video/mp4`) :
 - **Chrome / Edge / Firefox :** exportent généralement en `.webm` (VP9/VP8).
-- **Safari :** selon la version, `MediaRecorder` peut exporter en `.mp4` ou ne pas supporter `captureStream` sur certains environnements.
+- **Safari :** selon la version, `MediaRecorder` peut exporter en `.mp4` ou limiter `captureStream`.
 
 ---
 
-## Lancer en local
-
-Comme le bouton **« Charger la démo »** utilise `fetch()` sur `sample-data/`, servez le dossier via un petit serveur HTTP local (au lieu d'ouvrir `index.html` en `file://`) :
+## Lancer en local & Déployer sur GitHub Pages
 
 ```bash
 python -m http.server 8080
 ```
+Ouvrez `http://localhost:8080`. Pour GitHub Pages : poussez le dépôt sur GitHub puis activez **Settings → Pages → Deploy from a branch (`main` / `/root`)**.
 
-Puis ouvrez `http://localhost:8080` dans votre navigateur.
+---
+---
+
+# Uber & Uber Eats Wrapped (100% Client-Side)
+
+A static, 100% client-side web app that turns your **Uber** and **Uber Eats** data exports (`.zip`, `.csv`, or `.json`) into an animated **9:16** (`1080×1920`) *Wrapped*-style recap.
 
 ---
 
-# Uber & Uber Eats Wrapped (100% Local)
+## Absolute Privacy
 
-A static web application that lets you transform your **Uber** and **Uber Eats** data exports (.csv or .json) into an animated “Wrapped”-style retrospective in a **9:16** vertical aspect ratio (1080×1920). 
-
-## Absolute privacy
-
--  **100% client-side**: no data is sent to an external server or stored remotely.
--  File parsing, statistics calculation, <canvas> rendering, and image/video generation are performed entirely within your browser.
--  The .gitignore file is configured to ignore your personal exports (*.csv, *.json, *.zip, exports/, data/personal*) while retaining the sample files in sample-data/.
+- **100% client-side:** zero files or personal data are ever sent to an external server.
+- ZIP extraction, CSV/JSON parsing, statistics, `<canvas>` rendering, and PNG/video encoding all run locally inside your browser.
+- **Share mode:** enabled by default, it hides exact street addresses on Uber rides and displays only the city or area.
+- `.gitignore` excludes personal exports (`*.csv`, `*.json`, `*.zip`, `exports/`, `data/personal*`) while keeping `sample-data/`.
 
 ---
 
-## Retrieve Your Uber / Uber Eats Data
+## How to Get Your Uber / Uber Eats Data
 
-Log in to account.uber.com or the Uber app.
-Go to **Privacy** → **Privacy Center** → **Would you like a copy of your personal data?** → **Submit a request**.
-Request the export of your archive and download it once it’s ready.
-**Upload the .zip file directly** to the app (or extract Uber Data/Eats/eats_order_details-0.csv and Uber Data/Rider/rider_lifetime_trips-0.csv).
+1. Sign in at [account.uber.com](https://account.uber.com/) or in the Uber app.
+2. Go to **Privacy** → **Download your data**.
+3. Request your archive and download it once ready.
+4. **Drop the `.zip` file directly** into the app (or extract `eats_order_details-0.csv` and `rider_lifetime_trips-0.csv`).
 
 ---
 
 ## Features
 
-- **Direct import of `.zip`, `.csv`, and `.json`:** Upload the complete Uber `.zip` archive—unzipping occurs 100% locally in the browser (via `DecompressionStream`), automatically ignoring telemetry files (`*_app_analytics*.csv`) and deduplicating Uber Eats orders by `Order_UUID`.
-- **Filter by year:** If your data spans multiple years, choose “All years” or a specific year.
-- **Built-in demo mode:** **“Load demo”** button using `sample-data/sample_eats.csv` and `sample-data/sample_trips.json`.
-- **5 animated slides (`1080×1920`):**
-  1. **Intro** (total volume and Eats/Rides breakdown)
-  2. **Total Budget** (total bill, average receipt amount, Eats vs. Rides gauge)
-  3. **Top Favorites** (top 5 restaurants or destinations)
-  4. **Rhythm & Habits** (monthly activity and favorite time)
-  5. **Summary Map** (ready-to-share overview)
-- **Exports:**
-  - Download the interactive map as a **PNG** (`1080×1920`).
-  - Download all **5 PNG maps** in a single step.
-  - Record and download an **animated video** using `canvas.captureStream(30)` and `MediaRecorder`.
+- **Bilingual EN / FR:** switch seamlessly between English and French for both the UI and the generated Wrapped cards.
+- **Direct `.zip`, `.csv` & `.json` import:** dependency-free in-browser ZIP reader, automatic `Order_UUID` deduplication, multi-currency normalization (`€`, `$`, `£`, `zł`, `CHF`), and year filter.
+- **3 Visual Themes:** Classic (Emerald & Blue), Midnight Neon, and Sunset Coral.
+- **5 Animated Slides (`1080×1920`) with smooth crossfade transitions:**
+  1. **Intro** (total Eats orders + Uber rides)
+  2. **Uber Eats Wrapped** (total spent, average order, favorite item, top 4 restaurants & stores)
+  3. **Uber Rides Wrapped** (total spent, average ride, distance in km, total time, favorite ride tier, top 4 areas/destinations)
+  4. **Rhythm & Habits** (monthly bar chart, favorite weekday, favorite hour)
+  5. **Final Summary Card** (combined highlights + biggest single spend)
+- **Exports & Sharing:**
+  - Download the active slide as **PNG** (`1080×1920`) or share directly on mobile (`Web Share API`).
+  - Download **all 5 PNG cards in a single `.zip`**.
+  - Record full video (`canvas.captureStream(30)` + `MediaRecorder`) with an **optional local synth soundtrack** generated via the Web Audio API.
+- **Keyboard shortcuts:** `←` / `→` to navigate slides, `Space` to play/pause.
 
-### Video format limitations depending on the browser
+### Browser Video Format Notes
 
-The app automatically detects the first `mimeType` supported by your browser (`video/webm;codecs=vp9`, `video/webm;codecs=vp8`, `video/webm`, or `video/mp4`):
-- **Chrome / Edge / Firefox:** typically export as `.webm` (VP9/VP8).
-- **Safari:** Depending on the version, `MediaRecorder` may export as `.mp4` or may not support `captureStream` in certain environments.
+The app auto-detects the first supported `mimeType` (`video/webm;codecs=vp9`, `video/webm;codecs=vp8`, `video/webm`, or `video/mp4`):
+- **Chrome / Edge / Firefox:** typically export `.webm` (VP9/VP8).
+- **Safari:** depending on the version, `MediaRecorder` may export `.mp4` or have partial `captureStream` support.
 
 ---
 
-## Run Locally
-
-Since the **“Load Demo”** button uses `fetch()` on `sample-data/`, serve the folder via a small local HTTP server (instead of opening `index.html` via `file://`):
+## Run Locally & Deploy to GitHub Pages
 
 ```bash
 python -m http.server 8080
 ```
-
-Then open `http://localhost:8080` in your browser.
+Open `http://localhost:8080`. For GitHub Pages: push this repository to GitHub and enable **Settings → Pages → Deploy from a branch (`main` / `/root`)**.
