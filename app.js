@@ -1,6 +1,16 @@
 (() => {
   'use strict';
 
+  const Core = window.UberWrappedCore;
+  const {
+    shouldReadZipEntry,
+    parseCSV,
+    extractJsonRecords,
+    normalizeRecords,
+    computeStats,
+    buildZipBytes
+  } = Core;
+
   // =========================================================================
   // Constants, I18N & Themes
   // =========================================================================
@@ -17,14 +27,6 @@
     { id: 'rhythm' },
     { id: 'summary' }
   ];
-
-  const CURRENCY_TO_EUR = {
-    '€': 1,
-    '$': 0.92,
-    '£': 1.17,
-    'zł': 0.233,
-    'CHF': 1.05
-  };
 
   const THEMES = {
     default: {
@@ -85,10 +87,12 @@
       themeDefault: 'Classique (Émeraude & Bleu)',
       themeMidnight: 'Minuit Néon',
       themeCoral: 'Sunset Corail',
+      nameLabel: 'Prénom (optionnel) :',
       hideAddresses: 'Masquer les adresses exactes (mode partage)',
       statusEmpty: 'Aucun fichier chargé. Déposez votre archive .zip Uber ou testez avec la démo.',
       statusDemoLoading: 'Chargement des données de démonstration...',
       statusDemoError: 'Impossible de charger les fichiers de démo (lancez un serveur local ou déposez vos fichiers manuellement).',
+      statusNoRows: 'Aucune ligne exploitable trouvée.',
       step2Title: '2. Lecture & Diapositives',
       pill0: '1. Intro',
       pill1: '2. Uber Eats',
@@ -100,13 +104,20 @@
       btnPause: '⏸ Pause',
       btnNext: 'Suiv. ▶',
       shortcutHint: 'Raccourcis : ← / → pour naviguer, Espace pour lecture/pause.',
+      stageHint: 'Astuce : cliquez gauche/droite ou glissez sur l’aperçu pour naviguer.',
       step3Title: '3. Exporter (1080×1920)',
       videoAudioLabel: 'Ajouter une ambiance sonore synthétique (vidéo)',
       btnExportPng: '🖼️ Télécharger cette carte (PNG)',
       btnExportZip: '📦 Télécharger toutes les cartes (ZIP)',
       btnSharePng: '📲 Partager cette carte',
       btnExportVideo: '🎬 Enregistrer la vidéo complète',
+      btnCancel: 'Annuler',
       exportNote: 'La vidéo est capturée directement depuis le canvas à 30 ips (format <code>.webm</code> ou <code>.mp4</code> selon votre navigateur).',
+      videoUnsupported: 'Enregistrement vidéo non supporté sur ce navigateur (captureStream / MediaRecorder absent).',
+      videoNoMime: 'Aucun format vidéo compatible (WebM/MP4) détecté sur ce navigateur.',
+      videoRecording: 'Enregistrement',
+      videoCancelled: 'Enregistrement vidéo annulé.',
+      videoError: 'Erreur lors de l’enregistrement vidéo.',
       months: ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'],
       monthShort: ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'],
       weekdays: ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'],
@@ -117,11 +128,18 @@
       emptySub1: 'Déposez votre archive .zip / .csv / .json',
       emptySub2: 'ou cliquez sur « Charger la démo ».',
       introEyebrow: 'VOTRE RÉTROSPECTIVE',
+      introEyebrowNamed: 'LA RÉTROSPECTIVE DE',
       introAnalyzed: 'commandes & trajets analysés',
       introEatsWord: 'Eats',
       introTripsWord: 'Courses',
       introSub1: 'Découvrons ce qui a rythmé',
       introSub2: 'vos déplacements et vos envies.',
+      persona_nightOwl: '🌙 Oiseau de nuit',
+      persona_lunchRegular: '🥗 Team Midi',
+      persona_foodieSupreme: '🍔 Fin Gourmet',
+      persona_roadWarrior: '🚗 Globe-trotteur',
+      persona_dinnerConnoisseur: '🍽️ Gourmet du soir',
+      persona_cityExplorer: '✨ Explorateur Urbain',
       eatsEyebrow: '01 / UBER EATS WRAPPED',
       eatsTitle: 'Vos commandes Eats',
       eatsListTitle: 'Top restos & supermarchés',
@@ -171,10 +189,12 @@
       themeDefault: 'Classic (Emerald & Blue)',
       themeMidnight: 'Midnight Neon',
       themeCoral: 'Sunset Coral',
+      nameLabel: 'Name (optional):',
       hideAddresses: 'Hide exact street addresses (share mode)',
       statusEmpty: 'No file loaded. Drop your Uber .zip archive or try the demo.',
       statusDemoLoading: 'Loading demo dataset...',
       statusDemoError: 'Could not load demo files (serve via a local HTTP server or drop files manually).',
+      statusNoRows: 'No usable rows found.',
       step2Title: '2. Playback & Slides',
       pill0: '1. Intro',
       pill1: '2. Uber Eats',
@@ -186,13 +206,20 @@
       btnPause: '⏸ Pause',
       btnNext: 'Next ▶',
       shortcutHint: 'Shortcuts: ← / → to switch slides, Space to play/pause.',
+      stageHint: 'Tip: tap left/right or swipe on the preview to navigate.',
       step3Title: '3. Export (1080×1920)',
       videoAudioLabel: 'Add synthetic chill soundtrack (video)',
       btnExportPng: '🖼️ Download this card (PNG)',
       btnExportZip: '📦 Download all cards (ZIP)',
       btnSharePng: '📲 Share this card',
       btnExportVideo: '🎬 Record full video',
+      btnCancel: 'Cancel',
       exportNote: 'Video is captured directly from the canvas at 30 fps (<code>.webm</code> or <code>.mp4</code> depending on browser support).',
+      videoUnsupported: 'Video recording is unsupported in this browser (missing captureStream / MediaRecorder).',
+      videoNoMime: 'No compatible video format (WebM/MP4) found in this browser.',
+      videoRecording: 'Recording',
+      videoCancelled: 'Video recording cancelled.',
+      videoError: 'An error occurred during video recording.',
       months: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
       monthShort: ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'],
       weekdays: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
@@ -203,11 +230,18 @@
       emptySub1: 'Drop your .zip / .csv / .json export',
       emptySub2: 'or click “Load demo”.',
       introEyebrow: 'YOUR YEAR IN REVIEW',
+      introEyebrowNamed: 'WRAPPED FOR',
       introAnalyzed: 'orders & rides analyzed',
       introEatsWord: 'Eats',
       introTripsWord: 'Rides',
       introSub1: 'Let’s see what shaped',
       introSub2: 'your rides and cravings.',
+      persona_nightOwl: '🌙 Night Owl',
+      persona_lunchRegular: '🥗 Lunch Regular',
+      persona_foodieSupreme: '🍔 Ultimate Foodie',
+      persona_roadWarrior: '🚗 Road Warrior',
+      persona_dinnerConnoisseur: '🍽️ Dinner Connoisseur',
+      persona_cityExplorer: '✨ City Explorer',
       eatsEyebrow: '01 / UBER EATS WRAPPED',
       eatsTitle: 'Your Eats Orders',
       eatsListTitle: 'Top Restaurants & Stores',
@@ -246,6 +280,7 @@
   const state = {
     lang: 'fr',
     theme: 'default',
+    userName: '',
     allRecords: [],
     records: [],
     selectedYear: 'all',
@@ -259,6 +294,10 @@
     transitionStartTime: 0,
     isPlaying: false,
     isRecording: false,
+    isExporting: false,
+    cancelRecording: false,
+    activeRecorder: null,
+    statusState: { mode: 'empty', addedCount: 0, warnings: [], customKey: null, customText: null, type: '' },
     rafId: null
   };
 
@@ -272,7 +311,6 @@
   const canvas = document.getElementById('wrapped-canvas');
   const ctx = canvas.getContext('2d');
 
-  // Offscreen buffer for smooth crossfade transitions
   const prevCanvas = document.createElement('canvas');
   prevCanvas.width = CANVAS_W;
   prevCanvas.height = CANVAS_H;
@@ -288,6 +326,7 @@
   const yearFilterRow = document.getElementById('year-filter-row');
   const yearSelect = document.getElementById('year-select');
   const themeSelect = document.getElementById('theme-select');
+  const userNameInput = document.getElementById('user-name-input');
   const chkHideAddresses = document.getElementById('chk-hide-addresses');
   const chkVideoAudio = document.getElementById('chk-video-audio');
   const fileStatus = document.getElementById('file-status');
@@ -301,30 +340,15 @@
   const btnExportAllPng = document.getElementById('btn-export-all-png');
   const btnSharePng = document.getElementById('btn-share-png');
   const btnExportVideo = document.getElementById('btn-export-video');
+  const btnCancelVideo = document.getElementById('btn-cancel-video');
   const progressWrap = document.getElementById('export-progress-wrap');
   const progressLabel = document.getElementById('export-progress-label');
   const progressPct = document.getElementById('export-progress-pct');
   const progressFill = document.getElementById('export-progress-fill');
 
   // =========================================================================
-  // Dependency-Free ZIP Reader (Deflate-Raw via DecompressionStream)
+  // Browser ZIP Extraction (Deflate-Raw via DecompressionStream)
   // =========================================================================
-  const IGNORED_ZIP_PATTERNS = [
-    'app_analytics',
-    'communications_',
-    'customer_support',
-    'payment_methods',
-    'saved_locations',
-    'profile_information',
-    'ratings_received'
-  ];
-
-  function shouldReadZipEntry(entryName) {
-    const lower = entryName.toLowerCase();
-    if (!lower.endsWith('.csv') && !lower.endsWith('.json')) return false;
-    return !IGNORED_ZIP_PATTERNS.some((pat) => lower.includes(pat));
-  }
-
   async function decompressRawDeflate(compressedBytes) {
     if (typeof DecompressionStream === 'undefined') {
       throw new Error('DecompressionStream unsupported.');
@@ -398,541 +422,6 @@
   }
 
   // =========================================================================
-  // CSV & JSON Parsing
-  // =========================================================================
-  function detectDelimiter(headerLine) {
-    const commas = (headerLine.match(/,/g) || []).length;
-    const semicolons = (headerLine.match(/;/g) || []).length;
-    return semicolons > commas ? ';' : ',';
-  }
-
-  function parseCSV(rawText) {
-    const text = rawText.replace(/^\uFEFF/, '');
-    const firstLine = text.split(/\r?\n/, 1)[0] || '';
-    const delimiter = detectDelimiter(firstLine);
-
-    const rows = [];
-    let row = [];
-    let field = '';
-    let inQuotes = false;
-
-    for (let i = 0; i < text.length; i += 1) {
-      const ch = text[i];
-      const next = text[i + 1];
-
-      if (inQuotes) {
-        if (ch === '"' && next === '"') {
-          field += '"';
-          i += 1;
-        } else if (ch === '"') {
-          inQuotes = false;
-        } else {
-          field += ch;
-        }
-      } else if (ch === '"') {
-        inQuotes = true;
-      } else if (ch === delimiter) {
-        row.push(field.trim());
-        field = '';
-      } else if (ch === '\r' || ch === '\n') {
-        if (ch === '\r' && next === '\n') i += 1;
-        row.push(field.trim());
-        if (row.some((cell) => cell !== '')) {
-          rows.push(row);
-        }
-        row = [];
-        field = '';
-      } else {
-        field += ch;
-      }
-    }
-
-    if (field.length > 0 || row.length > 0) {
-      row.push(field.trim());
-      if (row.some((cell) => cell !== '')) {
-        rows.push(row);
-      }
-    }
-
-    if (rows.length < 2) return [];
-
-    const headers = rows[0].map((h, idx) => h || `col_${idx}`);
-    return rows.slice(1).map((values) => {
-      const obj = {};
-      headers.forEach((header, idx) => {
-        obj[header] = values[idx] !== undefined ? values[idx] : '';
-      });
-      return obj;
-    });
-  }
-
-  function extractJsonRecords(parsed) {
-    if (Array.isArray(parsed)) {
-      return parsed.filter((item) => item && typeof item === 'object');
-    }
-    if (!parsed || typeof parsed !== 'object') return [];
-
-    let bestArray = [];
-    const queue = [parsed];
-    const visited = new Set();
-
-    while (queue.length > 0) {
-      const current = queue.shift();
-      if (!current || typeof current !== 'object' || visited.has(current)) continue;
-      visited.add(current);
-
-      for (const value of Object.values(current)) {
-        if (Array.isArray(value)) {
-          const objItems = value.filter((v) => v && typeof v === 'object' && !Array.isArray(v));
-          if (objItems.length > bestArray.length) {
-            bestArray = objItems;
-          }
-        } else if (value && typeof value === 'object') {
-          queue.push(value);
-        }
-      }
-    }
-
-    if (bestArray.length > 0) return bestArray;
-    return [parsed];
-  }
-
-  // =========================================================================
-  // Field Normalization
-  // =========================================================================
-  function normalizeKey(key) {
-    return String(key)
-      .toLowerCase()
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .replace(/[^a-z0-9]/g, '');
-  }
-
-  function buildNormalizedMap(rawObj) {
-    const map = {};
-    for (const [k, v] of Object.entries(rawObj)) {
-      map[normalizeKey(k)] = v;
-    }
-    return map;
-  }
-
-  function pickField(map, candidates) {
-    for (const key of candidates) {
-      const val = map[key];
-      if (val !== undefined && val !== null && String(val).trim() !== '') {
-        return val;
-      }
-    }
-    return null;
-  }
-
-  function parseAmount(rawValue) {
-    if (typeof rawValue === 'number') {
-      return Number.isFinite(rawValue) ? rawValue : null;
-    }
-    if (rawValue === null || rawValue === undefined) return null;
-
-    let str = String(rawValue).trim();
-    if (!str) return null;
-
-    str = str.replace(/[^\d.,-]/g, '');
-    if (!str) return null;
-
-    const lastComma = str.lastIndexOf(',');
-    const lastDot = str.lastIndexOf('.');
-
-    if (lastComma > -1 && lastDot > -1) {
-      if (lastComma > lastDot) {
-        str = str.replace(/\./g, '').replace(',', '.');
-      } else {
-        str = str.replace(/,/g, '');
-      }
-    } else if (lastComma > -1) {
-      str = str.replace(',', '.');
-    }
-
-    const num = Number.parseFloat(str);
-    return Number.isFinite(num) ? num : null;
-  }
-
-  function parseDate(rawValue) {
-    if (!rawValue) return null;
-    if (rawValue instanceof Date && !Number.isNaN(rawValue.getTime())) return rawValue;
-
-    const str = String(rawValue).trim();
-    if (!str) return null;
-
-    const direct = new Date(str);
-    if (!Number.isNaN(direct.getTime())) return direct;
-
-    const frMatch = str.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
-    if (frMatch) {
-      const day = Number(frMatch[1]);
-      const month = Number(frMatch[2]) - 1;
-      let year = Number(frMatch[3]);
-      if (year < 100) year += 2000;
-      const hour = Number(frMatch[4] || 12);
-      const min = Number(frMatch[5] || 0);
-      const sec = Number(frMatch[6] || 0);
-      const d = new Date(year, month, day, hour, min, sec);
-      if (!Number.isNaN(d.getTime())) return d;
-    }
-
-    return null;
-  }
-
-  function detectCurrencySymbol(rawAmount, rawCurrency) {
-    const curr = String(rawCurrency || '').toUpperCase();
-    const amt = String(rawAmount || '');
-    if (curr.includes('PLN') || amt.includes('zł')) return 'zł';
-    if (curr.includes('USD') || amt.includes('$')) return '$';
-    if (curr.includes('GBP') || amt.includes('£')) return '£';
-    if (curr.includes('CHF')) return 'CHF';
-    return '€';
-  }
-
-  function isCancelledStatus(statusRaw) {
-    if (!statusRaw) return false;
-    const s = String(statusRaw).toLowerCase();
-    return (
-      s.includes('cancel') ||
-      s.includes('annul') ||
-      s.includes('failed') ||
-      s.includes('unfulfilled') ||
-      s.includes('rejected')
-    );
-  }
-
-  function simplifyAddress(rawDest, cityName) {
-    const cityFallback = cityName ? String(cityName).trim() : '';
-    if (!rawDest) return cityFallback || 'Uber';
-
-    const parts = String(rawDest)
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean)
-      .filter((s) => !/^(france|fr|poland|pl|uk|usa|united states)$/i.test(s));
-
-    if (parts.length >= 2) {
-      const firstLooksStreet = /^\d+|^(rue|avenue|av\.|boulevard|bd|all[eé]e|impasse|place|ul\.|aleja|al\.)\b/i.test(parts[0]);
-      const candidate = firstLooksStreet ? parts[1] : parts[0];
-      const cleaned = candidate.replace(/\b\d{4,5}\b|\b\d{2}-\d{3}\b/g, '').trim();
-      if (cleaned) return cleaned;
-    }
-
-    const single = parts[0] ? parts[0].replace(/\b\d{4,5}\b|\b\d{2}-\d{3}\b/g, '').trim() : '';
-    return single || cityFallback || 'Uber';
-  }
-
-  function normalizeRecords(rawItems, sourceName = '') {
-    const normalized = [];
-    const eatsOrderMap = new Map();
-    const lowerSource = sourceName.toLowerCase();
-
-    for (const item of rawItems) {
-      if (!item || typeof item !== 'object') continue;
-      const map = buildNormalizedMap(item);
-
-      const status = pickField(map, ['orderstatus', 'tripstatus', 'status', 'state']);
-      const isCompletedFlag = pickField(map, ['iscompleted']);
-      if (isCancelledStatus(status) || String(isCompletedFlag).toLowerCase() === 'false') {
-        continue;
-      }
-
-      const rawDate = pickField(map, [
-        'ordertime', 'requesttime', 'requesttimelocal', 'requesttimestamplocal',
-        'finaldeliverytimelocal', 'begintriptimelocal', 'begintriptimestamplocal',
-        'begintriptime', 'dropofftime', 'dropofftimestamplocal', 'processeddate',
-        'date', 'timestamp', 'createdat', 'time', 'orderdate', 'tripdate'
-      ]);
-      const date = parseDate(rawDate);
-
-      const orderPriceRaw = pickField(map, [
-        'orderprice', 'totalcharged', 'fareamount', 'originalfarelocal',
-        'clientupfrontfarelocal', 'totalamount', 'amount', 'total', 'price', 'fare', 'cost'
-      ]);
-      const itemPriceRaw = pickField(map, ['itemprice', 'skupricelocal', 'subtotal']);
-      const rawAmount = orderPriceRaw !== null ? orderPriceRaw : itemPriceRaw;
-      const amount = parseAmount(rawAmount);
-
-      const restaurant = pickField(map, [
-        'restaurantname', 'restaurant', 'merchantname', 'merchant', 'storename', 'vendor'
-      ]);
-      const destination = pickField(map, [
-        'dropoffaddress', 'destinationstring', 'destination', 'dropoff',
-        'endaddress', 'begintripstring', 'pickupaddress', 'cityname', 'city'
-      ]);
-      const cityName = pickField(map, ['cityname', 'city']);
-      const productType = pickField(map, ['producttypename', 'producttype', 'service', 'type', 'tripproduct']);
-
-      let category = 'trips';
-      if (restaurant || lowerSource.includes('eat') || lowerSource.includes('order')) {
-        category = 'eats';
-      } else if (destination || productType || lowerSource.includes('trip') || lowerSource.includes('ride')) {
-        category = 'trips';
-      }
-
-      const label = String(
-        restaurant || destination || productType || pickField(map, ['items', 'itemname', 'title', 'name']) || 'Uber'
-      ).trim();
-      const areaLabel = category === 'trips' ? simplifyAddress(destination, cityName) : label;
-
-      const distKmRaw = parseAmount(pickField(map, ['distancekm']));
-      const distMilesRaw = parseAmount(pickField(map, ['tripdistancemiles', 'faredistancemiles']));
-      const distanceKm = distKmRaw !== null
-        ? Math.max(0, distKmRaw)
-        : (distMilesRaw !== null ? Math.max(0, distMilesRaw * 1.60934) : 0);
-
-      const durSecRaw = parseAmount(pickField(map, ['tripdurationseconds']));
-      const durMinRaw = parseAmount(pickField(map, ['faredurationminutes']));
-      const durationSec = durSecRaw !== null
-        ? Math.max(0, durSecRaw)
-        : (durMinRaw !== null ? Math.max(0, durMinRaw * 60) : 0);
-
-      const itemNameRaw = pickField(map, ['itemname']);
-      const itemQtyRaw = parseAmount(pickField(map, ['itemquantity', 'quantity']));
-      const itemQty = itemQtyRaw !== null && itemQtyRaw > 0 ? Math.round(itemQtyRaw) : 1;
-      const rowItems = itemNameRaw ? [{ name: String(itemNameRaw).trim(), qty: itemQty }] : [];
-
-      if (amount === null && date === null) continue;
-
-      const rawCurrency = pickField(map, ['currency', 'currencycode', 'curr']);
-      const currencySymbol = detectCurrencySymbol(rawAmount, rawCurrency);
-      const orderUuid = pickField(map, ['orderuuid']);
-
-      if (category === 'eats' && orderUuid) {
-        const key = String(orderUuid);
-        const existing = eatsOrderMap.get(key);
-        const safeAmount = amount !== null ? Math.max(0, amount) : 0;
-        if (!existing) {
-          eatsOrderMap.set(key, {
-            sig: `eats:${key}`,
-            category,
-            date,
-            amount: safeAmount,
-            hasOrderTotal: orderPriceRaw !== null,
-            currencySymbol,
-            label,
-            areaLabel,
-            productType: null,
-            distanceKm: 0,
-            durationSec: 0,
-            items: rowItems.slice()
-          });
-        } else {
-          if (!existing.hasOrderTotal && orderPriceRaw === null) {
-            existing.amount += safeAmount;
-          }
-          if (rowItems.length > 0) {
-            existing.items.push(...rowItems);
-          }
-        }
-        continue;
-      }
-
-      const sig = orderUuid
-        ? `eats:${orderUuid}`
-        : `${category}:${date ? date.toISOString() : ''}:${amount !== null ? amount.toFixed(2) : ''}:${label}`;
-
-      normalized.push({
-        sig,
-        category,
-        date,
-        amount: amount !== null ? Math.max(0, amount) : 0,
-        currencySymbol,
-        label,
-        areaLabel,
-        productType: productType ? String(productType).trim() : null,
-        distanceKm,
-        durationSec,
-        items: rowItems
-      });
-    }
-
-    for (const entry of eatsOrderMap.values()) {
-      normalized.push(entry);
-    }
-
-    return normalized;
-  }
-
-  // =========================================================================
-  // Statistics Computation
-  // =========================================================================
-  function convertAmount(amount, fromSymbol, toSymbol) {
-    if (!fromSymbol || !toSymbol || fromSymbol === toSymbol) return amount;
-    const fromRate = CURRENCY_TO_EUR[fromSymbol] || 1;
-    const toRate = CURRENCY_TO_EUR[toSymbol] || 1;
-    return amount * (fromRate / toRate);
-  }
-
-  function computeStats(records) {
-    if (!records || records.length === 0) return null;
-
-    let totalSpent = 0;
-    let eatsCount = 0;
-    let tripsCount = 0;
-    let eatsSpent = 0;
-    let tripsSpent = 0;
-    let totalDistanceKm = 0;
-    let totalDurationSec = 0;
-    let biggestRecord = null;
-
-    const eatsPlaceMap = new Map();
-    const tripPlaceMap = new Map();
-    const eatsItemMap = new Map();
-    const productMap = new Map();
-    const monthlyCounts = new Array(12).fill(0);
-    const monthlySpent = new Array(12).fill(0);
-    const hourlyCounts = new Array(24).fill(0);
-    const weekdayCounts = new Array(7).fill(0);
-    const years = new Set();
-
-    const currencies = new Set(records.map((r) => r.currencySymbol).filter(Boolean));
-    const currencySymbol = currencies.has('€')
-      ? '€'
-      : (records.find((r) => r.currencySymbol)?.currencySymbol || '€');
-
-    for (const r of records) {
-      const amount = convertAmount(r.amount, r.currencySymbol, currencySymbol);
-      totalSpent += amount;
-
-      const key = (r.category === 'trips' && state.hideAddresses)
-        ? (r.areaLabel || r.label || 'Uber')
-        : (r.label || 'Uber');
-
-      if (!biggestRecord || amount > biggestRecord.amount) {
-        biggestRecord = {
-          amount,
-          category: r.category,
-          label: key
-        };
-      }
-
-      if (r.category === 'eats') {
-        eatsCount += 1;
-        eatsSpent += amount;
-        const prev = eatsPlaceMap.get(key) || { name: key, count: 0, spent: 0 };
-        prev.count += 1;
-        prev.spent += amount;
-        eatsPlaceMap.set(key, prev);
-
-        if (Array.isArray(r.items)) {
-          for (const it of r.items) {
-            if (!it.name) continue;
-            eatsItemMap.set(it.name, (eatsItemMap.get(it.name) || 0) + (it.qty || 1));
-          }
-        }
-      } else {
-        tripsCount += 1;
-        tripsSpent += amount;
-        totalDistanceKm += r.distanceKm || 0;
-        totalDurationSec += r.durationSec || 0;
-        const prev = tripPlaceMap.get(key) || { name: key, count: 0, spent: 0 };
-        prev.count += 1;
-        prev.spent += amount;
-        tripPlaceMap.set(key, prev);
-
-        if (r.productType) {
-          productMap.set(r.productType, (productMap.get(r.productType) || 0) + 1);
-        }
-      }
-
-      if (r.date) {
-        years.add(r.date.getFullYear());
-        monthlyCounts[r.date.getMonth()] += 1;
-        monthlySpent[r.date.getMonth()] += amount;
-        hourlyCounts[r.date.getHours()] += 1;
-        weekdayCounts[r.date.getDay()] += 1;
-      }
-    }
-
-    const count = records.length;
-    const avgSpent = count > 0 ? totalSpent / count : 0;
-    const eatsAvg = eatsCount > 0 ? eatsSpent / eatsCount : 0;
-    const tripsAvg = tripsCount > 0 ? tripsSpent / tripsCount : 0;
-
-    const topEatsPlaces = Array.from(eatsPlaceMap.values())
-      .sort((a, b) => b.count - a.count || b.spent - a.spent)
-      .slice(0, 5);
-
-    const topTripPlaces = Array.from(tripPlaceMap.values())
-      .sort((a, b) => b.count - a.count || b.spent - a.spent)
-      .slice(0, 5);
-
-    const topEatsItems = Array.from(eatsItemMap.entries())
-      .map(([name, cnt]) => ({ name, count: cnt }))
-      .sort((a, b) => b.count - a.count);
-
-    const topProducts = Array.from(productMap.entries())
-      .map(([name, cnt]) => ({ name, count: cnt }))
-      .sort((a, b) => b.count - a.count);
-
-    let topMonthIdx = 0;
-    for (let i = 1; i < 12; i += 1) {
-      if (monthlyCounts[i] > monthlyCounts[topMonthIdx] ||
-          (monthlyCounts[i] === monthlyCounts[topMonthIdx] && monthlySpent[i] > monthlySpent[topMonthIdx])) {
-        topMonthIdx = i;
-      }
-    }
-
-    let favHour = 0;
-    for (let h = 1; h < 24; h += 1) {
-      if (hourlyCounts[h] > hourlyCounts[favHour]) favHour = h;
-    }
-
-    let favWeekday = 0;
-    for (let d = 1; d < 7; d += 1) {
-      if (weekdayCounts[d] > weekdayCounts[favWeekday]) favWeekday = d;
-    }
-
-    const sortedYears = Array.from(years).sort((a, b) => a - b);
-    let yearLabel = 'Wrapped';
-    if (sortedYears.length === 1) {
-      yearLabel = String(sortedYears[0]);
-    } else if (sortedYears.length > 1) {
-      yearLabel = `${sortedYears[0]} – ${sortedYears[sortedYears.length - 1]}`;
-    }
-
-    return {
-      count,
-      totalSpent,
-      avgSpent,
-      currencySymbol,
-      eatsCount,
-      tripsCount,
-      eatsSpent,
-      tripsSpent,
-      eatsAvg,
-      tripsAvg,
-      totalDistanceKm,
-      totalDurationSec,
-      biggestRecord,
-      topEatsItem: topEatsItems[0] || null,
-      topProductType: topProducts[0] || null,
-      topEatsPlaces,
-      topTripPlaces,
-      monthlyCounts,
-      monthlySpent,
-      topMonth: {
-        index: topMonthIdx,
-        count: monthlyCounts[topMonthIdx],
-        spent: monthlySpent[topMonthIdx]
-      },
-      favWeekday: {
-        index: favWeekday,
-        count: weekdayCounts[favWeekday]
-      },
-      favoriteHour: {
-        hour: favHour,
-        count: hourlyCounts[favHour],
-        label: `${String(favHour).padStart(2, '0')}h – ${String((favHour + 1) % 24).padStart(2, '0')}h`
-      },
-      yearLabel
-    };
-  }
-
-  // =========================================================================
   // Canvas Drawing Helpers (1080 x 1920)
   // =========================================================================
   function easeOutCubic(tVal) {
@@ -988,31 +477,68 @@
     c.fillStyle = grad;
     c.fillRect(0, 0, CANVAS_W, CANVAS_H);
 
+    // Soft radial ambient glows
     const drift = Math.sin(animTime * 0.0012) * 35;
     c.save();
-    c.globalAlpha = 0.22;
-    c.fillStyle = palette[3];
+
+    const gx1 = 860 + drift;
+    const gy1 = 340 - drift * 0.5;
+    const rad1 = c.createRadialGradient(gx1, gy1, 20, gx1, gy1, 460);
+    rad1.addColorStop(0, palette[3]);
+    rad1.addColorStop(1, 'rgba(0,0,0,0)');
+    c.globalAlpha = 0.28;
+    c.fillStyle = rad1;
     c.beginPath();
-    c.arc(880 + drift, 320 - drift * 0.5, 340, 0, Math.PI * 2);
+    c.arc(gx1, gy1, 460, 0, Math.PI * 2);
     c.fill();
 
-    c.globalAlpha = 0.16;
-    c.fillStyle = palette[4];
+    const gx2 = 200 - drift * 0.6;
+    const gy2 = 1520 + drift;
+    const rad2 = c.createRadialGradient(gx2, gy2, 20, gx2, gy2, 520);
+    rad2.addColorStop(0, palette[4]);
+    rad2.addColorStop(1, 'rgba(0,0,0,0)');
+    c.globalAlpha = 0.22;
+    c.fillStyle = rad2;
     c.beginPath();
-    c.arc(180 - drift * 0.6, 1520 + drift, 420, 0, Math.PI * 2);
+    c.arc(gx2, gy2, 520, 0, Math.PI * 2);
     c.fill();
+
+    // Subtle editorial dot-grid texture
+    c.globalAlpha = 1;
+    c.fillStyle = 'rgba(255,255,255,0.045)';
+    for (let x = 72; x < CANVAS_W; x += 72) {
+      for (let y = 180; y < CANVAS_H - 120; y += 72) {
+        c.beginPath();
+        c.arc(x, y, 2, 0, Math.PI * 2);
+        c.fill();
+      }
+    }
+
     c.restore();
   }
 
-  function drawSlideChrome(c, slideIdx, yearLabel) {
+  function drawSlideChrome(c, slideIdx, yearLabel, storyProgress = 1) {
     const padX = 64;
     const gap = 14;
     const barW = (CANVAS_W - padX * 2 - gap * (SLIDE_COUNT - 1)) / SLIDE_COUNT;
+    const clampedProg = Math.max(0, Math.min(1, storyProgress));
 
     for (let i = 0; i < SLIDE_COUNT; i += 1) {
-      roundRectPath(c, padX + i * (barW + gap), 56, barW, 8, 4);
-      c.fillStyle = i <= slideIdx ? '#ffffff' : 'rgba(255,255,255,0.25)';
+      const bx = padX + i * (barW + gap);
+      roundRectPath(c, bx, 56, barW, 8, 4);
+      c.fillStyle = 'rgba(255,255,255,0.22)';
       c.fill();
+
+      if (i < slideIdx) {
+        roundRectPath(c, bx, 56, barW, 8, 4);
+        c.fillStyle = '#ffffff';
+        c.fill();
+      } else if (i === slideIdx && clampedProg > 0) {
+        const fillW = Math.max(8, barW * clampedProg);
+        roundRectPath(c, bx, 56, fillW, 8, 4);
+        c.fillStyle = '#ffffff';
+        c.fill();
+      }
     }
 
     c.fillStyle = 'rgba(255,255,255,0.78)';
@@ -1048,32 +574,36 @@
   // =========================================================================
   // Slide Renderers
   // =========================================================================
-  function renderSlide0Intro(c, stats, p, animTime) {
+  function renderSlide0Intro(c, stats, p, animTime, storyProgress) {
     const theme = getTheme();
     drawWrappedBackground(c, theme.intro, animTime);
-    drawSlideChrome(c, 0, stats.yearLabel);
+    drawSlideChrome(c, 0, stats.yearLabel, storyProgress);
 
     const e1 = easeOutCubic(p * 1.4);
     const e2 = easeOutCubic((p - 0.15) * 1.4);
     const e3 = easeOutCubic((p - 0.3) * 1.5);
+
+    const eyebrowText = state.userName
+      ? `${t('introEyebrowNamed')} ${state.userName.toUpperCase()}`
+      : t('introEyebrow');
 
     c.save();
     c.globalAlpha = e1;
     c.textAlign = 'center';
     c.fillStyle = theme.eatsEyebrow;
     c.font = '800 34px Inter, Segoe UI, sans-serif';
-    c.fillText(t('introEyebrow'), CANVAS_W / 2, 420 + (1 - e1) * 40);
+    c.fillText(truncateText(c, eyebrowText, CANVAS_W - 140), CANVAS_W / 2, 410 + (1 - e1) * 40);
 
     c.fillStyle = '#ffffff';
     c.font = '900 108px Inter, Segoe UI, sans-serif';
-    c.fillText('UBER', CANVAS_W / 2, 570 + (1 - e1) * 40);
+    c.fillText('UBER', CANVAS_W / 2, 555 + (1 - e1) * 40);
     c.fillStyle = theme.eatsAccent;
-    c.fillText('WRAPPED', CANVAS_W / 2, 690 + (1 - e1) * 40);
+    c.fillText('WRAPPED', CANVAS_W / 2, 675 + (1 - e1) * 40);
     c.restore();
 
     c.save();
     c.globalAlpha = e2;
-    roundRectPath(c, 110, 820 + (1 - e2) * 50, CANVAS_W - 220, 480, 44);
+    roundRectPath(c, 110, 790 + (1 - e2) * 50, CANVAS_W - 220, 470, 44);
     c.fillStyle = 'rgba(255,255,255,0.08)';
     c.fill();
     c.strokeStyle = 'rgba(255,255,255,0.18)';
@@ -1084,30 +614,43 @@
     c.textAlign = 'center';
     c.fillStyle = '#ffffff';
     c.font = '900 165px Inter, Segoe UI, sans-serif';
-    c.fillText(String(animatedCount), CANVAS_W / 2, 1060);
+    c.fillText(String(animatedCount), CANVAS_W / 2, 1020);
 
     c.fillStyle = 'rgba(255,255,255,0.85)';
     c.font = '700 38px Inter, Segoe UI, sans-serif';
-    c.fillText(t('introAnalyzed'), CANVAS_W / 2, 1150);
+    c.fillText(t('introAnalyzed'), CANVAS_W / 2, 1110);
 
     c.fillStyle = theme.eatsEyebrow;
     c.font = '600 30px Inter, Segoe UI, sans-serif';
-    c.fillText(`${stats.eatsCount} ${t('introEatsWord')}  •  ${stats.tripsCount} ${t('introTripsWord')}`, CANVAS_W / 2, 1230);
+    c.fillText(`${stats.eatsCount} ${t('introEatsWord')}  •  ${stats.tripsCount} ${t('introTripsWord')}`, CANVAS_W / 2, 1190);
     c.restore();
 
+    // Persona badge pill
+    const personaLabel = t(`persona_${stats.personaKey || 'cityExplorer'}`);
     c.save();
     c.globalAlpha = e3;
+    roundRectPath(c, 220, 1345 + (1 - e3) * 24, CANVAS_W - 440, 82, 41);
+    c.fillStyle = theme.eatsBg;
+    c.fill();
+    c.strokeStyle = theme.eatsAccent;
+    c.lineWidth = 2;
+    c.stroke();
+
     c.textAlign = 'center';
+    c.fillStyle = '#ffffff';
+    c.font = '800 34px Inter, Segoe UI, sans-serif';
+    c.fillText(personaLabel, CANVAS_W / 2, 1398 + (1 - e3) * 24);
+
     c.fillStyle = 'rgba(255,255,255,0.75)';
     c.font = '500 34px Inter, Segoe UI, sans-serif';
-    c.fillText(t('introSub1'), CANVAS_W / 2, 1490);
-    c.fillText(t('introSub2'), CANVAS_W / 2, 1545);
+    c.fillText(t('introSub1'), CANVAS_W / 2, 1525);
+    c.fillText(t('introSub2'), CANVAS_W / 2, 1580);
     c.restore();
   }
 
-  function renderCategoryWrappedSlide(c, stats, p, animTime, cfg) {
+  function renderCategoryWrappedSlide(c, stats, p, animTime, storyProgress, cfg) {
     drawWrappedBackground(c, cfg.palette, animTime);
-    drawSlideChrome(c, cfg.slideIdx, stats.yearLabel);
+    drawSlideChrome(c, cfg.slideIdx, stats.yearLabel, storyProgress);
 
     const e1 = easeOutCubic(p * 1.4);
     const e2 = easeOutCubic((p - 0.12) * 1.35);
@@ -1130,6 +673,9 @@
     roundRectPath(c, 80, 435, CANVAS_W - 160, 295, 36);
     c.fillStyle = 'rgba(255,255,255,0.09)';
     c.fill();
+    c.strokeStyle = 'rgba(255,255,255,0.14)';
+    c.lineWidth = 2;
+    c.stroke();
 
     c.textAlign = 'center';
     c.fillStyle = '#ffffff';
@@ -1219,13 +765,13 @@
     });
   }
 
-  function renderSlide1Eats(c, stats, p, animTime) {
+  function renderSlide1Eats(c, stats, p, animTime, storyProgress) {
     const theme = getTheme();
     const favItemLine = stats.topEatsItem
       ? `${t('eatsFavItem')} ${stats.topEatsItem.name} (${stats.topEatsItem.count}x)`
       : '';
 
-    renderCategoryWrappedSlide(c, stats, p, animTime, {
+    renderCategoryWrappedSlide(c, stats, p, animTime, storyProgress, {
       slideIdx: 1,
       palette: theme.eats,
       eyebrow: t('eatsEyebrow'),
@@ -1244,7 +790,7 @@
     });
   }
 
-  function renderSlide2Trips(c, stats, p, animTime) {
+  function renderSlide2Trips(c, stats, p, animTime, storyProgress) {
     const theme = getTheme();
     const kmStr = stats.totalDistanceKm > 0 ? `${Math.round(stats.totalDistanceKm)} km` : '';
     const durStr = formatDuration(stats.totalDurationSec);
@@ -1252,7 +798,7 @@
     const extraParts = [kmStr, durStr, prodStr].filter(Boolean);
     const tripExtraLine = extraParts.length > 0 ? `🛣️ ${extraParts.join(' • ')}` : '';
 
-    renderCategoryWrappedSlide(c, stats, p, animTime, {
+    renderCategoryWrappedSlide(c, stats, p, animTime, storyProgress, {
       slideIdx: 2,
       palette: theme.trips,
       eyebrow: t('tripsEyebrow'),
@@ -1271,10 +817,10 @@
     });
   }
 
-  function renderSlide3Rhythm(c, stats, p, animTime) {
+  function renderSlide3Rhythm(c, stats, p, animTime, storyProgress) {
     const theme = getTheme();
     drawWrappedBackground(c, theme.rhythm, animTime);
-    drawSlideChrome(c, 3, stats.yearLabel);
+    drawSlideChrome(c, 3, stats.yearLabel, storyProgress);
 
     c.save();
     c.globalAlpha = easeOutCubic(p * 1.5);
@@ -1299,6 +845,9 @@
     roundRectPath(c, 80, 550, CANVAS_W - 160, 625, 36);
     c.fillStyle = 'rgba(255,255,255,0.08)';
     c.fill();
+    c.strokeStyle = 'rgba(255,255,255,0.14)';
+    c.lineWidth = 2;
+    c.stroke();
 
     c.textAlign = 'left';
     c.fillStyle = '#ffffff';
@@ -1374,22 +923,35 @@
     c.restore();
   }
 
-  function renderSlide4Summary(c, stats, p, animTime) {
+  function renderSlide4Summary(c, stats, p, animTime, storyProgress) {
     const theme = getTheme();
     drawWrappedBackground(c, theme.summary, animTime);
-    drawSlideChrome(c, 4, stats.yearLabel);
+    drawSlideChrome(c, 4, stats.yearLabel, storyProgress);
 
     const e1 = easeOutCubic(p * 1.4);
+    let summaryHeading = `${t('summaryTitle')} ${stats.yearLabel}`;
+    if (state.userName) {
+      summaryHeading = state.lang === 'en'
+        ? `${state.userName}’s Wrapped ${stats.yearLabel}`
+        : `Wrapped de ${state.userName} ${stats.yearLabel}`;
+    }
+
+    const personaLabel = t(`persona_${stats.personaKey || 'cityExplorer'}`);
+
     c.save();
     c.globalAlpha = e1;
     c.textAlign = 'center';
     c.fillStyle = theme.eatsEyebrow;
     c.font = '800 34px Inter, Segoe UI, sans-serif';
-    c.fillText(t('summaryEyebrow'), CANVAS_W / 2, 290);
+    c.fillText(t('summaryEyebrow'), CANVAS_W / 2, 265);
 
     c.fillStyle = '#ffffff';
-    c.font = '900 72px Inter, Segoe UI, sans-serif';
-    c.fillText(`${t('summaryTitle')} ${stats.yearLabel}`, CANVAS_W / 2, 385);
+    c.font = '900 66px Inter, Segoe UI, sans-serif';
+    c.fillText(truncateText(c, summaryHeading, CANVAS_W - 120), CANVAS_W / 2, 355);
+
+    c.fillStyle = 'rgba(255,255,255,0.82)';
+    c.font = '700 30px Inter, Segoe UI, sans-serif';
+    c.fillText(personaLabel, CANVAS_W / 2, 415);
     c.restore();
 
     const months = t('months');
@@ -1416,6 +978,9 @@
       roundRectPath(c, 80, y + (1 - itemP) * 24, CANVAS_W - 160, 175, 30);
       c.fillStyle = 'rgba(255,255,255,0.08)';
       c.fill();
+      c.strokeStyle = 'rgba(255,255,255,0.14)';
+      c.lineWidth = 2;
+      c.stroke();
 
       roundRectPath(c, 80, y + (1 - itemP) * 24, 16, 175, 8);
       c.fillStyle = item.color;
@@ -1433,41 +998,41 @@
     });
   }
 
-  function renderSlideToContext(targetCtx, slideIndex, progress, animTime) {
+  function renderSlideToContext(targetCtx, slideIndex, progress, animTime, storyProgress = 1) {
     if (!state.stats) {
       drawEmptyState(targetCtx, animTime);
       return;
     }
     switch (slideIndex) {
       case 0:
-        renderSlide0Intro(targetCtx, state.stats, progress, animTime);
+        renderSlide0Intro(targetCtx, state.stats, progress, animTime, storyProgress);
         break;
       case 1:
-        renderSlide1Eats(targetCtx, state.stats, progress, animTime);
+        renderSlide1Eats(targetCtx, state.stats, progress, animTime, storyProgress);
         break;
       case 2:
-        renderSlide2Trips(targetCtx, state.stats, progress, animTime);
+        renderSlide2Trips(targetCtx, state.stats, progress, animTime, storyProgress);
         break;
       case 3:
-        renderSlide3Rhythm(targetCtx, state.stats, progress, animTime);
+        renderSlide3Rhythm(targetCtx, state.stats, progress, animTime, storyProgress);
         break;
       case 4:
       default:
-        renderSlide4Summary(targetCtx, state.stats, progress, animTime);
+        renderSlide4Summary(targetCtx, state.stats, progress, animTime, storyProgress);
         break;
     }
   }
 
-  function renderFrame(slideIndex, progress, animTime, transitionAlpha = 1) {
+  function renderFrame(slideIndex, progress, animTime, transitionAlpha = 1, storyProgress = 1) {
     if (transitionAlpha < 1 && state.stats && state.prevSlide !== slideIndex) {
-      renderSlideToContext(prevCtx, state.prevSlide, 1, animTime);
-      renderSlideToContext(ctx, slideIndex, progress, animTime);
+      renderSlideToContext(prevCtx, state.prevSlide, 1, animTime, 1);
+      renderSlideToContext(ctx, slideIndex, progress, animTime, storyProgress);
       ctx.save();
       ctx.globalAlpha = 1 - transitionAlpha;
       ctx.drawImage(prevCanvas, 0, 0);
       ctx.restore();
     } else {
-      renderSlideToContext(ctx, slideIndex, progress, animTime);
+      renderSlideToContext(ctx, slideIndex, progress, animTime, storyProgress);
     }
   }
 
@@ -1503,6 +1068,36 @@
     }
   }
 
+  function renderStatus() {
+    const st = state.statusState;
+    let msg = '';
+    if (st.mode === 'empty') {
+      msg = t('statusEmpty');
+    } else if (st.mode === 'loaded') {
+      const summary = state.lang === 'en'
+        ? `${state.allRecords.length} unique item(s) loaded (${st.addedCount} added) from ${state.loadedFiles.length} source(s).`
+        : `${state.allRecords.length} élément(s) unique(s) (${st.addedCount} ajouté(s)) depuis ${state.loadedFiles.length} source(s).`;
+      msg = st.warnings.length > 0 ? `${summary} ${st.warnings.join(' ')}` : summary;
+    } else if (st.mode === 'i18n' && st.customKey) {
+      msg = t(st.customKey);
+    } else {
+      msg = st.customText || t('statusEmpty');
+    }
+
+    fileStatus.textContent = msg;
+    fileStatus.className = `status-box ${st.type || ''}`.trim();
+  }
+
+  function setStatusI18n(key, type = '') {
+    state.statusState = { mode: 'i18n', addedCount: 0, warnings: [], customKey: key, customText: null, type };
+    renderStatus();
+  }
+
+  function setStatusRaw(message, type = '') {
+    state.statusState = { mode: 'raw', addedCount: 0, warnings: [], customKey: null, customText: message, type };
+    renderStatus();
+  }
+
   function applyLanguage(lang) {
     state.lang = lang === 'en' ? 'en' : 'fr';
     document.documentElement.lang = state.lang;
@@ -1526,20 +1121,22 @@
     const allOpt = yearSelect.querySelector('option[value="all"]');
     if (allOpt) allOpt.textContent = t('allYears');
     btnPlay.textContent = state.isPlaying ? t('btnPause') : t('btnPlay');
+    renderStatus();
   }
 
   function tick(now) {
-    if (!state.isRecording) {
+    if (!state.isRecording && !state.isExporting) {
       const elapsed = now - state.slideStartTime;
       const animProgress = Math.min(1, elapsed / 1100);
       const transElapsed = now - state.transitionStartTime;
       const transAlpha = state.transitionStartTime > 0 ? Math.min(1, transElapsed / TRANSITION_MS) : 1;
+      const storyProgress = state.isPlaying ? Math.min(1, elapsed / SLIDE_DURATION_MS) : 1;
 
       if (state.isPlaying && state.stats && elapsed >= SLIDE_DURATION_MS) {
         goToSlide(state.currentSlide + 1, true);
       }
 
-      renderFrame(state.currentSlide, animProgress, now, transAlpha);
+      renderFrame(state.currentSlide, animProgress, now, transAlpha, storyProgress);
     }
     state.rafId = requestAnimationFrame(tick);
   }
@@ -1547,14 +1144,9 @@
   // =========================================================================
   // File Loading & Demo
   // =========================================================================
-  function setStatus(message, type = '') {
-    fileStatus.textContent = message;
-    fileStatus.className = `status-box ${type}`.trim();
-  }
-
   function updateControlsAvailability() {
     const hasData = Boolean(state.stats);
-    const busy = state.isRecording;
+    const busy = state.isRecording || state.isExporting;
     btnReset.disabled = !hasData || busy;
     btnExportPng.disabled = !hasData || busy;
     btnExportAllPng.disabled = !hasData || busy;
@@ -1566,6 +1158,10 @@
     const years = Array.from(
       new Set(state.allRecords.filter((r) => r.date).map((r) => r.date.getFullYear()))
     ).sort((a, b) => b - a);
+
+    if (state.selectedYear !== 'all' && !years.includes(Number(state.selectedYear))) {
+      state.selectedYear = 'all';
+    }
 
     yearSelect.innerHTML = `<option value="all">${t('allYears')}</option>`;
     for (const y of years) {
@@ -1591,17 +1187,18 @@
       const targetYear = Number(state.selectedYear);
       state.records = state.allRecords.filter((r) => r.date && r.date.getFullYear() === targetYear);
     }
-    state.stats = computeStats(state.records);
+    state.stats = computeStats(state.records, { hideAddresses: state.hideAddresses });
     goToSlide(0, false);
     updateControlsAvailability();
   }
 
   function applyLoadedRecords(newRecords, fileNames, warnings = [], isDemoLoad = false) {
     if (newRecords.length === 0) {
-      const warnMsg = warnings.length > 0
-        ? warnings.join(' ')
-        : (state.lang === 'en' ? 'No usable rows found.' : 'Aucune ligne exploitable trouvée.');
-      setStatus(warnMsg, 'warn');
+      if (warnings.length > 0) {
+        setStatusRaw(warnings.join(' '), 'warn');
+      } else {
+        setStatusI18n('statusNoRows', 'warn');
+      }
       return;
     }
 
@@ -1629,15 +1226,15 @@
     applyYearFilter();
     togglePlay(true);
 
-    const summary = state.lang === 'en'
-      ? `${state.allRecords.length} unique item(s) loaded (${addedCount} added) from ${state.loadedFiles.length} source(s).`
-      : `${state.allRecords.length} élément(s) unique(s) (${addedCount} ajouté(s)) depuis ${state.loadedFiles.length} source(s).`;
-
-    if (warnings.length > 0) {
-      setStatus(`${summary} ${warnings.join(' ')}`, 'warn');
-    } else {
-      setStatus(summary, 'ok');
-    }
+    state.statusState = {
+      mode: 'loaded',
+      addedCount,
+      warnings: warnings.slice(),
+      customKey: null,
+      customText: null,
+      type: warnings.length > 0 ? 'warn' : 'ok'
+    };
+    renderStatus();
   }
 
   function parseTextByName(text, fileName) {
@@ -1670,7 +1267,7 @@
         const lower = file.name.toLowerCase();
 
         if (lower.endsWith('.zip')) {
-          setStatus(
+          setStatusRaw(
             state.lang === 'en'
               ? `Extracting "${file.name}" locally...`
               : `Extraction de l'archive « ${file.name} » en local...`
@@ -1724,7 +1321,7 @@
 
   async function loadDemoData() {
     resetAll(false);
-    setStatus(t('statusDemoLoading'));
+    setStatusI18n('statusDemoLoading');
 
     try {
       const [eatsRes, tripsRes] = await Promise.all([
@@ -1748,7 +1345,7 @@
 
       applyLoadedRecords(collected, names, [], true);
     } catch {
-      setStatus(t('statusDemoError'), 'warn');
+      setStatusI18n('statusDemoError', 'warn');
     }
   }
 
@@ -1765,7 +1362,8 @@
     goToSlide(0, false);
     updateControlsAvailability();
     if (updateMsg) {
-      setStatus(t('statusEmpty'));
+      state.statusState = { mode: 'empty', addedCount: 0, warnings: [], customKey: null, customText: null, type: '' };
+      renderStatus();
     }
   }
 
@@ -1785,78 +1383,15 @@
     }
   }
 
-  function crc32(bytes) {
-    let crc = 0xffffffff;
-    for (let i = 0; i < bytes.length; i += 1) {
-      crc ^= bytes[i];
-      for (let b = 0; b < 8; b += 1) {
-        crc = (crc & 1) ? ((crc >>> 1) ^ 0xedb88320) : (crc >>> 1);
-      }
-    }
-    return (crc ^ 0xffffffff) >>> 0;
-  }
-
-  function buildZipBlob(files) {
-    const encoder = new TextEncoder();
-    const localParts = [];
-    const centralParts = [];
-    let offset = 0;
-
-    for (const file of files) {
-      const nameBytes = encoder.encode(file.name);
-      const data = file.bytes;
-      const sum = crc32(data);
-
-      const localHeader = new Uint8Array(30 + nameBytes.length);
-      const lv = new DataView(localHeader.buffer);
-      lv.setUint32(0, 0x04034b50, true);
-      lv.setUint16(4, 20, true);
-      lv.setUint16(8, 0, true);
-      lv.setUint32(14, sum, true);
-      lv.setUint32(18, data.length, true);
-      lv.setUint32(22, data.length, true);
-      lv.setUint16(26, nameBytes.length, true);
-      localHeader.set(nameBytes, 30);
-
-      localParts.push(localHeader, data);
-
-      const centralHeader = new Uint8Array(46 + nameBytes.length);
-      const cv = new DataView(centralHeader.buffer);
-      cv.setUint32(0, 0x02014b50, true);
-      cv.setUint16(4, 20, true);
-      cv.setUint16(6, 20, true);
-      cv.setUint16(10, 0, true);
-      cv.setUint32(16, sum, true);
-      cv.setUint32(20, data.length, true);
-      cv.setUint32(24, data.length, true);
-      cv.setUint16(28, nameBytes.length, true);
-      cv.setUint32(42, offset, true);
-      centralHeader.set(nameBytes, 46);
-
-      centralParts.push(centralHeader);
-      offset += localHeader.length + data.length;
-    }
-
-    const centralSize = centralParts.reduce((acc, part) => acc + part.length, 0);
-    const eocd = new Uint8Array(22);
-    const ev = new DataView(eocd.buffer);
-    ev.setUint32(0, 0x06054b50, true);
-    ev.setUint16(8, files.length, true);
-    ev.setUint16(10, files.length, true);
-    ev.setUint32(12, centralSize, true);
-    ev.setUint32(16, offset, true);
-
-    return new Blob([...localParts, ...centralParts, eocd], { type: 'application/zip' });
-  }
-
   function renderSlideToBlob(slideIndex) {
     return new Promise((resolve) => {
-      renderSlideToContext(ctx, slideIndex, 1, performance.now());
+      renderSlideToContext(ctx, slideIndex, 1, performance.now(), 1);
       canvas.toBlob((blob) => resolve(blob), 'image/png');
     });
   }
 
   async function exportSlidePng(slideIndex) {
+    if (state.isExporting || state.isRecording) return;
     const blob = await renderSlideToBlob(slideIndex);
     if (blob) {
       const slug = SLIDE_META[slideIndex]?.id || `slide-${slideIndex + 1}`;
@@ -1865,7 +1400,7 @@
   }
 
   async function shareCurrentPng() {
-    if (!state.stats || state.isRecording || typeof navigator.share !== 'function') return;
+    if (!state.stats || state.isRecording || state.isExporting || typeof navigator.share !== 'function') return;
     const blob = await renderSlideToBlob(state.currentSlide);
     if (!blob) return;
     const slug = SLIDE_META[state.currentSlide]?.id || 'card';
@@ -1881,34 +1416,43 @@
   }
 
   async function exportAllPngs() {
-    if (!state.stats || state.isRecording) return;
+    if (!state.stats || state.isRecording || state.isExporting) return;
     const wasPlaying = state.isPlaying;
     togglePlay(false);
+    state.isExporting = true;
+    updateControlsAvailability();
 
-    progressWrap.classList.remove('hidden');
-    const zipEntries = [];
+    try {
+      progressWrap.classList.remove('hidden');
+      btnCancelVideo.classList.add('hidden');
+      const zipEntries = [];
 
-    for (let i = 0; i < SLIDE_COUNT; i += 1) {
-      const pct = Math.round(((i + 1) / SLIDE_COUNT) * 100);
-      progressLabel.textContent = `PNG ${i + 1}/${SLIDE_COUNT}...`;
-      progressPct.textContent = `${pct} %`;
-      progressFill.style.width = `${pct}%`;
+      for (let i = 0; i < SLIDE_COUNT; i += 1) {
+        const pct = Math.round(((i + 1) / SLIDE_COUNT) * 100);
+        progressLabel.textContent = `PNG ${i + 1}/${SLIDE_COUNT}...`;
+        progressPct.textContent = `${pct} %`;
+        progressFill.style.width = `${pct}%`;
 
-      const blob = await renderSlideToBlob(i);
-      if (blob) {
-        const slug = SLIDE_META[i]?.id || `slide-${i + 1}`;
-        const bytes = new Uint8Array(await blob.arrayBuffer());
-        zipEntries.push({ name: `uber-wrapped-${i + 1}-${slug}.png`, bytes });
+        const blob = await renderSlideToBlob(i);
+        if (blob) {
+          const slug = SLIDE_META[i]?.id || `slide-${i + 1}`;
+          const bytes = new Uint8Array(await blob.arrayBuffer());
+          zipEntries.push({ name: `uber-wrapped-${i + 1}-${slug}.png`, bytes });
+        }
       }
+
+      const zipBytes = buildZipBytes(zipEntries);
+      const zipBlob = new Blob([zipBytes], { type: 'application/zip' });
+      triggerDownload(zipBlob, 'uber-wrapped-cartes.zip');
+
+      progressLabel.textContent = state.lang === 'en' ? 'ZIP downloaded!' : 'Archive .zip téléchargée !';
+      setTimeout(() => progressWrap.classList.add('hidden'), 2500);
+    } finally {
+      state.isExporting = false;
+      updateControlsAvailability();
+      goToSlide(state.currentSlide, false);
+      if (wasPlaying) togglePlay(true);
     }
-
-    const zipBlob = buildZipBlob(zipEntries);
-    triggerDownload(zipBlob, 'uber-wrapped-cartes.zip');
-
-    progressLabel.textContent = state.lang === 'en' ? 'ZIP downloaded!' : 'Archive .zip téléchargée !';
-    setTimeout(() => progressWrap.classList.add('hidden'), 2500);
-    goToSlide(state.currentSlide, false);
-    if (wasPlaying) togglePlay(true);
   }
 
   function createSynthAudioTrack(durationMs) {
@@ -1918,36 +1462,60 @@
     const audioCtx = new AudioCtx();
     const dest = audioCtx.createMediaStreamDestination();
     const master = audioCtx.createGain();
-    master.gain.setValueAtTime(0.14, audioCtx.currentTime);
+    const totalSec = durationMs / 1000;
+    const now = audioCtx.currentTime;
+
+    master.gain.setValueAtTime(0.14, now);
+    master.gain.setValueAtTime(0.14, Math.max(now, now + totalSec - 0.25));
+    master.gain.linearRampToValueAtTime(0.001, now + totalSec);
     master.connect(dest);
 
     const chords = [
-      [220, 261.63, 329.63, 392.0], // Am7
-      [174.61, 220, 261.63, 349.23], // Fmaj7
+      [220.0, 261.63, 329.63, 392.0], // Am7
+      [174.61, 220.0, 261.63, 349.23], // Fmaj7
       [196.0, 246.94, 293.66, 392.0], // G6
       [164.81, 196.0, 246.94, 329.63] // Em7
     ];
 
     const stepSec = SLIDE_DURATION_MS / 1000;
-    const totalSec = durationMs / 1000;
-    const now = audioCtx.currentTime;
+    const beatSec = 0.475; // ~126 BPM pulse
 
     for (let s = 0; s < SLIDE_COUNT; s += 1) {
-      const start = now + s * stepSec;
+      const slideStart = now + s * stepSec;
+      const slideEnd = Math.min(now + totalSec, slideStart + stepSec);
       const chord = chords[s % chords.length];
-      for (const freq of chord) {
+
+      // Warm bassline pulse on every beat
+      const bassFreq = chord[0] / 2;
+      for (let bt = slideStart; bt < slideEnd - 0.05; bt += beatSec) {
+        const bassOsc = audioCtx.createOscillator();
+        const bassGain = audioCtx.createGain();
+        bassOsc.type = 'sine';
+        bassOsc.frequency.setValueAtTime(bassFreq, bt);
+        bassGain.gain.setValueAtTime(0.001, bt);
+        bassGain.gain.exponentialRampToValueAtTime(0.32, bt + 0.03);
+        bassGain.gain.exponentialRampToValueAtTime(0.001, Math.min(slideEnd, bt + beatSec * 0.85));
+        bassOsc.connect(bassGain);
+        bassGain.connect(master);
+        bassOsc.start(bt);
+        bassOsc.stop(Math.min(slideEnd, bt + beatSec * 0.9));
+      }
+
+      // Soft pad + arpeggiated chord tones on half-beats
+      chord.forEach((freq, idx) => {
+        const arpStart = Math.min(slideEnd - 0.1, slideStart + idx * (beatSec * 0.5));
         const osc = audioCtx.createOscillator();
         const g = audioCtx.createGain();
         osc.type = 'triangle';
-        osc.frequency.setValueAtTime(freq, start);
-        g.gain.setValueAtTime(0.001, start);
-        g.gain.exponentialRampToValueAtTime(0.18, start + 0.15);
-        g.gain.exponentialRampToValueAtTime(0.001, start + stepSec - 0.05);
+        osc.frequency.setValueAtTime(freq, arpStart);
+        g.gain.setValueAtTime(0.001, arpStart);
+        g.gain.exponentialRampToValueAtTime(0.14, arpStart + 0.12);
+        g.gain.exponentialRampToValueAtTime(0.001, slideEnd - 0.04);
         osc.connect(g);
         g.connect(master);
-        osc.start(start);
-        osc.stop(Math.min(now + totalSec, start + stepSec));
-      }
+        osc.start(arpStart);
+        osc.stop(slideEnd);
+      });
     }
 
     return {
@@ -1956,44 +1524,62 @@
     };
   }
 
-  function pickSupportedVideoMimeType() {
-    if (typeof MediaRecorder === 'undefined') return null;
-    const candidates = [
+  function pickSupportedVideoMimeType(withAudio) {
+    if (typeof MediaRecorder === 'undefined') return { mimeType: null, supportsAudio: false };
+
+    if (withAudio) {
+      const avCandidates = [
+        'video/webm;codecs=vp9,opus',
+        'video/webm;codecs=vp8,opus',
+        'video/webm',
+        'video/mp4;codecs=avc1,mp4a.40.2',
+        'video/mp4'
+      ];
+      const avMatch = avCandidates.find((type) => MediaRecorder.isTypeSupported(type));
+      if (avMatch) {
+        return { mimeType: avMatch, supportsAudio: true };
+      }
+    }
+
+    const vCandidates = [
       'video/webm;codecs=vp9',
       'video/webm;codecs=vp8',
       'video/webm',
       'video/mp4'
     ];
-    return candidates.find((type) => MediaRecorder.isTypeSupported(type)) || null;
+    const vMatch = vCandidates.find((type) => MediaRecorder.isTypeSupported(type)) || null;
+    return { mimeType: vMatch, supportsAudio: false };
   }
 
   function exportFullVideo() {
-    if (!state.stats || state.isRecording) return;
+    if (!state.stats || state.isRecording || state.isExporting) return;
 
     if (typeof canvas.captureStream !== 'function' || typeof MediaRecorder === 'undefined') {
-      setStatus('captureStream / MediaRecorder unsupported.', 'warn');
+      setStatusI18n('videoUnsupported', 'warn');
       return;
     }
 
-    const mimeType = pickSupportedVideoMimeType();
+    const { mimeType, supportsAudio } = pickSupportedVideoMimeType(chkVideoAudio.checked);
     if (!mimeType) {
-      setStatus('No compatible video format (WebM/MP4) found.', 'warn');
+      setStatusI18n('videoNoMime', 'warn');
       return;
     }
 
     togglePlay(false);
     state.isRecording = true;
+    state.cancelRecording = false;
     updateControlsAvailability();
 
     const totalDuration = SLIDE_COUNT * SLIDE_DURATION_MS;
     progressWrap.classList.remove('hidden');
-    progressLabel.textContent = `Recording (${mimeType.split(';')[0]})...`;
+    btnCancelVideo.classList.remove('hidden');
+    progressLabel.textContent = `${t('videoRecording')} (${mimeType.split(';')[0]})...`;
     progressPct.textContent = '0 %';
     progressFill.style.width = '0%';
 
     const stream = canvas.captureStream(30);
     let synth = null;
-    if (chkVideoAudio.checked) {
+    if (chkVideoAudio.checked && supportsAudio) {
       try {
         synth = createSynthAudioTrack(totalDuration);
         if (synth && synth.track) {
@@ -2004,26 +1590,58 @@
       }
     }
 
+    const cleanupRecording = () => {
+      if (synth && synth.audioCtx) {
+        synth.audioCtx.close().catch(() => {});
+      }
+      state.isRecording = false;
+      state.activeRecorder = null;
+      btnCancelVideo.classList.add('hidden');
+      updateControlsAvailability();
+    };
+
     const chunks = [];
-    const recorder = new MediaRecorder(stream, {
-      mimeType,
-      videoBitsPerSecond: 6_000_000
-    });
+    let recorder;
+    try {
+      recorder = new MediaRecorder(stream, {
+        mimeType,
+        videoBitsPerSecond: 6_000_000
+      });
+    } catch {
+      cleanupRecording();
+      progressWrap.classList.add('hidden');
+      setStatusI18n('videoError', 'warn');
+      return;
+    }
+
+    state.activeRecorder = recorder;
 
     recorder.ondataavailable = (ev) => {
       if (ev.data && ev.data.size > 0) chunks.push(ev.data);
     };
 
+    recorder.onerror = () => {
+      cleanupRecording();
+      progressWrap.classList.add('hidden');
+      setStatusI18n('videoError', 'warn');
+      goToSlide(0, false);
+    };
+
     recorder.onstop = () => {
-      if (synth && synth.audioCtx) {
-        synth.audioCtx.close().catch(() => {});
+      const wasCancelled = state.cancelRecording;
+      cleanupRecording();
+
+      if (wasCancelled) {
+        progressLabel.textContent = t('videoCancelled');
+        setTimeout(() => progressWrap.classList.add('hidden'), 2000);
+        goToSlide(0, false);
+        return;
       }
+
       const ext = mimeType.includes('mp4') ? 'mp4' : 'webm';
       const blob = new Blob(chunks, { type: mimeType });
       triggerDownload(blob, `uber-wrapped-video.${ext}`);
 
-      state.isRecording = false;
-      updateControlsAvailability();
       progressLabel.textContent = state.lang === 'en' ? `Video ready (.${ext})!` : `Vidéo prête (.${ext}) !`;
       progressPct.textContent = '100 %';
       progressFill.style.width = '100%';
@@ -2038,11 +1656,14 @@
     state.prevSlide = 0;
 
     function stepRecord(now) {
+      if (!state.isRecording || state.cancelRecording) return;
+
       const elapsed = now - recordStart;
       const ratio = Math.min(1, elapsed / totalDuration);
       const slideIdx = Math.min(SLIDE_COUNT - 1, Math.floor(elapsed / SLIDE_DURATION_MS));
       const slideElapsed = elapsed - slideIdx * SLIDE_DURATION_MS;
       const slideProgress = Math.min(1, slideElapsed / 1100);
+      const storyProgress = Math.min(1, slideElapsed / SLIDE_DURATION_MS);
 
       if (slideIdx !== lastRecordedSlide) {
         state.prevSlide = lastRecordedSlide;
@@ -2050,7 +1671,7 @@
       }
       const transAlpha = slideIdx > 0 ? Math.min(1, slideElapsed / TRANSITION_MS) : 1;
 
-      renderFrame(slideIdx, slideProgress, now, transAlpha);
+      renderFrame(slideIdx, slideProgress, now, transAlpha, storyProgress);
 
       const pct = Math.round(ratio * 100);
       progressPct.textContent = `${pct} %`;
@@ -2058,7 +1679,7 @@
 
       if (elapsed < totalDuration) {
         requestAnimationFrame(stepRecord);
-      } else {
+      } else if (recorder.state === 'recording') {
         recorder.stop();
       }
     }
@@ -2067,7 +1688,7 @@
   }
 
   // =========================================================================
-  // Event Listeners & Shortcuts
+  // Event Listeners, Canvas Gestures & Shortcuts
   // =========================================================================
   btnLangFr.addEventListener('click', () => applyLanguage('fr'));
   btnLangEn.addEventListener('click', () => applyLanguage('en'));
@@ -2112,10 +1733,14 @@
     state.theme = themeSelect.value;
   });
 
+  userNameInput.addEventListener('input', () => {
+    state.userName = userNameInput.value.trim();
+  });
+
   chkHideAddresses.addEventListener('change', () => {
     state.hideAddresses = chkHideAddresses.checked;
     if (state.records.length > 0) {
-      state.stats = computeStats(state.records);
+      state.stats = computeStats(state.records, { hideAddresses: state.hideAddresses });
     }
   });
 
@@ -2142,16 +1767,69 @@
   });
 
   btnExportPng.addEventListener('click', () => {
-    if (!state.stats || state.isRecording) return;
+    if (!state.stats || state.isRecording || state.isExporting) return;
     exportSlidePng(state.currentSlide);
   });
 
   btnExportAllPng.addEventListener('click', exportAllPngs);
   btnSharePng.addEventListener('click', shareCurrentPng);
   btnExportVideo.addEventListener('click', exportFullVideo);
+  btnCancelVideo.addEventListener('click', () => {
+    if (!state.isRecording || !state.activeRecorder) return;
+    state.cancelRecording = true;
+    if (state.activeRecorder.state === 'recording') {
+      state.activeRecorder.stop();
+    }
+  });
+
+  // Direct Canvas tap & swipe navigation (Story UX)
+  let touchStartX = null;
+  let touchStartY = null;
+  let suppressNextCanvasClick = false;
+
+  canvas.addEventListener('touchstart', (e) => {
+    if (e.touches.length !== 1) return;
+    touchStartX = e.touches[0].clientX;
+    touchStartY = e.touches[0].clientY;
+  }, { passive: true });
+
+  canvas.addEventListener('touchend', (e) => {
+    if (touchStartX === null || !state.stats || state.isRecording || state.isExporting) return;
+    const touch = e.changedTouches[0];
+    const dx = touch.clientX - touchStartX;
+    const dy = touch.clientY - touchStartY;
+    touchStartX = null;
+    touchStartY = null;
+
+    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) {
+      suppressNextCanvasClick = true;
+      togglePlay(false);
+      if (dx < 0) {
+        goToSlide(state.currentSlide + 1, true);
+      } else {
+        goToSlide(state.currentSlide - 1, true);
+      }
+    }
+  }, { passive: true });
+
+  canvas.addEventListener('click', (e) => {
+    if (suppressNextCanvasClick) {
+      suppressNextCanvasClick = false;
+      return;
+    }
+    if (!state.stats || state.isRecording || state.isExporting) return;
+    const rect = canvas.getBoundingClientRect();
+    const relX = (e.clientX - rect.left) / rect.width;
+    togglePlay(false);
+    if (relX < 0.35) {
+      goToSlide(state.currentSlide - 1, true);
+    } else {
+      goToSlide(state.currentSlide + 1, true);
+    }
+  });
 
   document.addEventListener('keydown', (e) => {
-    if (e.target && ['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
+    if (e.target && e.target.closest('input, select, textarea, button, a, [role="button"]')) return;
     if (e.key === 'ArrowLeft') {
       togglePlay(false);
       goToSlide(state.currentSlide - 1, true);

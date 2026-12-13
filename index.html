@@ -65,12 +65,17 @@
             </select>
           </div>
 
+          <div class="filter-row">
+            <label for="user-name-input" data-i18n="nameLabel">Prénom (optionnel) :</label>
+            <input id="user-name-input" class="text-input" type="text" maxlength="24" placeholder="Alex" autocomplete="off" />
+          </div>
+
           <label class="toggle-row" for="chk-hide-addresses">
             <input id="chk-hide-addresses" type="checkbox" checked />
             <span data-i18n="hideAddresses">Masquer les adresses exactes (mode partage)</span>
           </label>
 
-          <div id="file-status" class="status-box" aria-live="polite" data-i18n="statusEmpty">
+          <div id="file-status" class="status-box" aria-live="polite">
             Aucun fichier chargé. Déposez votre archive .zip Uber ou testez avec la démo.
           </div>
         </section>
@@ -120,7 +125,10 @@
           <div id="export-progress-wrap" class="progress-wrap hidden" aria-live="polite">
             <div class="progress-header">
               <span id="export-progress-label">Préparation...</span>
-              <span id="export-progress-pct">0 %</span>
+              <span class="progress-right">
+                <span id="export-progress-pct">0 %</span>
+                <button id="btn-cancel-video" class="btn-link hidden" type="button" data-i18n="btnCancel">Annuler</button>
+              </span>
             </div>
             <div class="progress-bar">
               <div id="export-progress-fill" class="progress-fill"></div>
@@ -138,10 +146,12 @@
         <div class="phone-frame">
           <canvas id="wrapped-canvas" width="1080" height="1920"></canvas>
         </div>
+        <p class="stage-hint" data-i18n="stageHint">Astuce : cliquez gauche/droite ou glissez sur l’aperçu pour naviguer.</p>
       </section>
     </main>
   </div>
 
+  <script src="assets/core.js"></script>
   <script src="assets/app.js"></script>
 </body>
 </html>

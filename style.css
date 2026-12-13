@@ -213,7 +213,8 @@ h1 {
   display: none;
 }
 
-.select-input {
+.select-input,
+.text-input {
   background: var(--surface-2);
   color: var(--text);
   border: 1px solid rgba(255, 255, 255, 0.16);
@@ -221,6 +222,10 @@ h1 {
   padding: 6px 10px;
   font-size: 0.85rem;
   font-weight: 600;
+}
+
+.text-input {
+  width: 150px;
 }
 
 .toggle-row {
@@ -378,9 +383,31 @@ h1 {
 .progress-header {
   display: flex;
   justify-content: space-between;
+  align-items: center;
   font-size: 0.82rem;
   margin-bottom: 6px;
   color: #d6deef;
+}
+
+.progress-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.btn-link {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--danger);
+  font-size: 0.8rem;
+  font-weight: 700;
+  padding: 0;
+  cursor: pointer;
+}
+
+.btn-link.hidden {
+  display: none;
 }
 
 .progress-bar {
@@ -407,8 +434,17 @@ h1 {
 
 .stage-panel {
   display: flex;
-  justify-content: center;
-  align-items: flex-start;
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 10px;
+}
+
+.stage-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+  text-align: center;
 }
 
 .phone-frame {
@@ -426,6 +462,9 @@ h1 {
   display: block;
   border-radius: 20px;
   background: #0d1018;
+  cursor: pointer;
+  touch-action: pan-y;
+  user-select: none;
 }
 
 @media (max-width: 920px) {

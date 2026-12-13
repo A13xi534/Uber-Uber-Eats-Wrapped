@@ -28,9 +28,10 @@ Application web statique permettant de transformer vos exports de données **Ube
 
 - **Bilingue FR / EN :** basculez à tout moment entre le français et l'anglais (interface + cartes générées).
 - **Import direct `.zip`, `.csv` et `.json` :** dézippage local sans librairie externe, déduplication automatique par `Order_UUID`, conversion multi-devises (`€`, `$`, `£`, `zł`, `CHF`) et filtre par année.
+- **Personnalisation & Profil (Persona) :** ajoutez optionnellement votre prénom pour personnaliser la rétrospective et découvrez votre profil dynamique (*Oiseau de nuit*, *Team Midi*, *Fin Gourmet*, *Globe-trotteur*, etc.).
 - **3 thèmes visuels :** Classique (Émeraude & Bleu), Minuit Néon, Sunset Corail.
-- **5 diapositives animées (`1080×1920`) avec transitions fluides :**
-  1. **Intro** (volume total Eats + Courses)
+- **5 diapositives animées (`1080×1920`) avec barre de progression type Story et transitions fluides :**
+  1. **Intro** (volume total Eats + Courses + badge Persona)
   2. **Uber Eats Wrapped** (budget, panier moyen, article favori, top 4 restaurants & supermarchés)
   3. **Uber Courses Wrapped** (budget, prix moyen, distance en km, temps passé, gamme favorite, top 4 zones/destinations)
   4. **Rythme & Habitudes** (activité mensuelle, jour de la semaine favori, heure favorite)
@@ -38,8 +39,8 @@ Application web statique permettant de transformer vos exports de données **Ube
 - **Exports & Partage :**
   - Téléchargement de la carte active en **PNG** (`1080×1920`) ou partage natif sur mobile (`Web Share API`).
   - Téléchargement des **5 cartes PNG dans une seule archive `.zip`**.
-  - Enregistrement vidéo (`canvas.captureStream(30)` + `MediaRecorder`) avec **ambiance sonore synthétique optionnelle** générée localement via Web Audio API.
-- **Raccourcis clavier :** `←` / `→` pour changer de diapositive, `Espace` pour lecture/pause.
+  - Enregistrement vidéo annulable (`canvas.captureStream(30)` + `MediaRecorder`) avec **ambiance sonore synthétique rythmée optionnelle** (basse + arpèges) générée localement via Web Audio API.
+- **Navigation tactile & clavier :** cliquez à gauche/droite ou glissez sur l'aperçu 9:16 pour naviguer, ou utilisez `←` / `→` et `Espace` (lecture/pause).
 
 ### Limites du format vidéo selon le navigateur
 
@@ -49,12 +50,18 @@ L'application détecte automatiquement le premier `mimeType` supporté (`video/w
 
 ---
 
-## Lancer en local & Déployer sur GitHub Pages
+## Lancer en local, Tester & Déployer sur GitHub Pages
 
 ```bash
 python -m http.server 8080
 ```
-Ouvrez `http://localhost:8080`. Pour GitHub Pages : poussez le dépôt sur GitHub puis activez **Settings → Pages → Deploy from a branch (`main` / `/root`)**.
+Ouvrez `http://localhost:8080`. Pour exécuter les tests unitaires en local (Node.js ≥ 18) :
+
+```bash
+node --test tests/core.test.js
+```
+
+Pour GitHub Pages : poussez le dépôt sur GitHub puis activez **Settings → Pages → Deploy from a branch (`main` / `/root`)**.
 
 ---
 ---
@@ -87,9 +94,10 @@ A static, 100% client-side web app that turns your **Uber** and **Uber Eats** da
 
 - **Bilingual EN / FR:** switch seamlessly between English and French for both the UI and the generated Wrapped cards.
 - **Direct `.zip`, `.csv` & `.json` import:** dependency-free in-browser ZIP reader, automatic `Order_UUID` deduplication, multi-currency normalization (`€`, `$`, `£`, `zł`, `CHF`), and year filter.
+- **Custom Name & Dynamic Persona:** optionally enter your name to personalize the recap and get your dynamic Persona badge (*Night Owl*, *Lunch Regular*, *Ultimate Foodie*, *Road Warrior*, etc.).
 - **3 Visual Themes:** Classic (Emerald & Blue), Midnight Neon, and Sunset Coral.
-- **5 Animated Slides (`1080×1920`) with smooth crossfade transitions:**
-  1. **Intro** (total Eats orders + Uber rides)
+- **5 Animated Slides (`1080×1920`) with live Story progress bar and smooth crossfade transitions:**
+  1. **Intro** (total Eats orders + Uber rides + Persona badge)
   2. **Uber Eats Wrapped** (total spent, average order, favorite item, top 4 restaurants & stores)
   3. **Uber Rides Wrapped** (total spent, average ride, distance in km, total time, favorite ride tier, top 4 areas/destinations)
   4. **Rhythm & Habits** (monthly bar chart, favorite weekday, favorite hour)
@@ -97,8 +105,8 @@ A static, 100% client-side web app that turns your **Uber** and **Uber Eats** da
 - **Exports & Sharing:**
   - Download the active slide as **PNG** (`1080×1920`) or share directly on mobile (`Web Share API`).
   - Download **all 5 PNG cards in a single `.zip`**.
-  - Record full video (`canvas.captureStream(30)` + `MediaRecorder`) with an **optional local synth soundtrack** generated via the Web Audio API.
-- **Keyboard shortcuts:** `←` / `→` to navigate slides, `Space` to play/pause.
+  - Cancelable full video recording (`canvas.captureStream(30)` + `MediaRecorder`) with an **optional rhythmic local synth soundtrack** (bassline + arpeggiated chords) generated via the Web Audio API.
+- **Touch, Click & Keyboard Navigation:** tap left/right or swipe directly on the 9:16 preview, or use `←` / `→` and `Space` to play/pause.
 
 ### Browser Video Format Notes
 
@@ -108,9 +116,15 @@ The app auto-detects the first supported `mimeType` (`video/webm;codecs=vp9`, `v
 
 ---
 
-## Run Locally & Deploy to GitHub Pages
+## Run Locally, Test & Deploy to GitHub Pages
 
 ```bash
 python -m http.server 8080
 ```
-Open `http://localhost:8080`. For GitHub Pages: push this repository to GitHub and enable **Settings → Pages → Deploy from a branch (`main` / `/root`)**.
+Open `http://localhost:8080`. To run the zero-dependency unit tests locally (Node.js ≥ 18):
+
+```bash
+node --test tests/core.test.js
+```
+
+For GitHub Pages: push this repository to GitHub and enable **Settings → Pages → Deploy from a branch (`main` / `/root`)**.
